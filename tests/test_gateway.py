@@ -260,6 +260,159 @@ def test_early_start_high_confidence_coarse_decides_but_running_fine_finishes(cl
     assert final["destination"] == "pass"  # 精检晚到/被取代不改判
 
 
+def test_early_fine_first_waits_for_coarse_then_reuses_fine_when_coarse_fails(client: TestClient) -> None:
+    """精检先出结果、粗筛未回：不得直接定去向；粗筛未达标后复用已完成的精检。"""
+    client.put(
+        "/api/config",
+        json={"coarse_duration_ms": 300, "fine_duration_ms": 40, "coarse_confidence_threshold": 0.75},
+    )
+    sid = client.post(
+        "/api/inspections", json={**AMBIGUOUS, "deadline_ms": 5000, "early_start": True}
+    ).json()["submission_id"]
+
+    # 精检（40ms）先完成：此时粗筛（300ms）还没返回，单据必须仍为处理中。
+    rec = wait_for(
+        lambda: (lambda r: r if r["fine"]["state"] == "completed" else None)(record(client, sid)),
+        timeout=3.0,
+        message="fine completed first",
+    )
+    assert rec["status"] == "processing"
+    assert rec["destination"] is None and rec["decision_source"] is None
+    assert rec["coarse"] is None
+    assert rec["fine"]["awaiting_coarse"] is True
+    assert rec["fine"]["result_used"] is False
+    assert rec["fine"]["label"] in ("pass", "reject")
+    assert "fine_completed_awaiting_coarse" in {e["event"] for e in rec["timeline"]}
+    # 精检实际返回后执行位已释放（未因“待判”被错误占用）。
+    assert client.get("/api/fine-slot").json()["occupied"] is False
+
+    # 粗筛随后返回且未达标 -> 复用这份已完成的精检结果定案，不再重复推理。
+    rec = wait_terminal(client, sid, timeout=3.0)
+    assert rec["status"] == "decided"
+    assert rec["decision_source"] == "fine"
+    assert rec["destination"] == rec["fine"]["label"]
+    assert rec["coarse"]["accepted"] is False
+    assert rec["fine"]["result_used"] is True
+    assert rec["fine"]["awaiting_coarse"] is False
+    times = {e["event"]: e["t_ms"] for e in rec["timeline"]}
+    assert times["fine_started"] < times["coarse_finished"]
+    events = {e["event"] for e in rec["timeline"]}
+    assert "fine_result_reused_after_coarse_failed" in events
+    assert "fine_finished" in events  # 只跑了一次，没有二次推理
+
+
+def test_early_fine_first_coarse_high_confidence_wins_and_fine_archived(client: TestClient) -> None:
+    """精检先完成但粗筛随后达标：采用粗筛，已完成的精检结果只留档。"""
+    client.put(
+        "/api/config",
+        json={"coarse_duration_ms": 300, "fine_duration_ms": 40, "coarse_confidence_threshold": 0.75},
+    )
+    sid = client.post(
+        "/api/inspections", json={**CLEAR_PASS, "deadline_ms": 5000, "early_start": True}
+    ).json()["submission_id"]
+
+    rec = wait_for(
+        lambda: (lambda r: r if r["fine"]["state"] == "completed" else None)(record(client, sid)),
+        timeout=3.0,
+        message="fine completed first",
+    )
+    assert rec["status"] == "processing"
+    assert rec["coarse"] is None
+    assert rec["fine"]["awaiting_coarse"] is True
+
+    rec = wait_terminal(client, sid, timeout=3.0)
+    assert rec["destination"] == "pass"
+    assert rec["decision_source"] == "coarse"
+    assert rec["coarse"]["accepted"] is True
+    assert rec["fine"]["result_used"] is False
+    assert rec["fine"]["awaiting_coarse"] is False
+    assert rec["fine"]["superseded_by"] == "coarse"
+    events = {e["event"] for e in rec["timeline"]}
+    assert "fine_result_archived_not_used" in events
+    assert "superseded_fine_result_discarded" not in events
+
+
+def test_deadline_with_completed_fine_but_missing_coarse_escalates_manual(client: TestClient) -> None:
+    """精检已完成但送检到期、粗筛仍未返回：转人工；迟到粗筛结果只留档。"""
+    client.put(
+        "/api/config",
+        json={"coarse_duration_ms": 600, "fine_duration_ms": 40, "coarse_confidence_threshold": 0.75},
+    )
+    sid = client.post(
+        "/api/inspections", json={**AMBIGUOUS, "deadline_ms": 200, "early_start": True}
+    ).json()["submission_id"]
+
+    manual = wait_for(
+        lambda: (lambda r: r if r["status"] == "manual" else None)(record(client, sid)),
+        timeout=3.0,
+        message="timeout manual",
+    )
+    assert manual["destination"] == "manual"
+    assert manual["decision_source"] == "timeout"
+    assert manual["fine"]["state"] == "completed"
+    assert manual["fine"]["result_used"] is False
+    assert manual["coarse"] is None  # 粗筛此时仍未返回
+    decided_at = manual["decided_at"]
+    assert "fine_result_archived_not_used" in {e["event"] for e in manual["timeline"]}
+
+    # 粗筛 600ms 后才返回：不改判，只标记 late 留档。
+    late = wait_for(
+        lambda: (lambda r: r if r["coarse"] is not None else None)(record(client, sid)),
+        timeout=4.0,
+        message="late coarse",
+    )
+    assert late["status"] == "manual"
+    assert late["destination"] == "manual"
+    assert late["decision_source"] == "timeout"
+    assert late["decided_at"] == decided_at
+    assert late["coarse"]["late"] is True
+    assert "coarse_result_ignored" in {e["event"] for e in late["timeline"]}
+    assert late["fine"]["result_used"] is False
+
+
+def test_fine_slot_releases_and_serves_next_priority_job(client: TestClient) -> None:
+    """提前精检先完成（待判）后执行位照常释放，并按优先级接下一条 P0 任务。"""
+    client.put(
+        "/api/config",
+        json={"coarse_duration_ms": 300, "fine_duration_ms": 60, "coarse_confidence_threshold": 0.75},
+    )
+    sid_e = client.post(
+        "/api/inspections", json={**AMBIGUOUS, "deadline_ms": 10000, "early_start": True}
+    ).json()["submission_id"]
+    wait_for(
+        lambda: (lambda r: r if r["fine"]["state"] == "completed" else None)(record(client, sid_e)),
+        timeout=3.0,
+        message="E fine first",
+    )
+    wait_for(
+        lambda: (lambda s: s if s["occupied"] is False else None)(client.get("/api/fine-slot").json()),
+        timeout=3.0,
+        message="slot free after E fine",
+    )
+
+    sid_k = client.post(
+        "/api/inspections", json={**AMBIGUOUS, "deadline_ms": 10000, "early_start": False}
+    ).json()["submission_id"]
+    # K 粗筛未达标后，执行位立即接下 K 的 P0 任务。
+    wait_for(
+        lambda: (lambda s: s if (s.get("occupant") or {}).get("submission_id") == sid_k else None)(
+            client.get("/api/fine-slot").json()
+        ),
+        timeout=3.0,
+        message="K picked after E",
+    )
+    e_rec = wait_terminal(client, sid_e, timeout=5.0)
+    assert e_rec["decision_source"] == "fine"
+    assert e_rec["fine"]["result_used"] is True
+
+    k_rec = wait_terminal(client, sid_k, timeout=5.0)
+    assert k_rec["decision_source"] == "fine"
+    assert k_rec["fine"]["result_used"] is True
+    times_e = {e["event"]: e["t_ms"] for e in e_rec["timeline"]}
+    times_k = {e["event"]: e["t_ms"] for e in k_rec["timeline"]}
+    assert times_e["fine_finished"] < times_k["fine_started"]
+
+
 def test_config_and_model_duration_endpoints(client: TestClient) -> None:
     resp = client.put("/api/models/fine/duration", json={"duration_ms": 250})
     assert resp.status_code == 200

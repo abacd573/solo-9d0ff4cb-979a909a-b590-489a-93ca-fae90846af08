@@ -1,0 +1,157 @@
+{
+  "submission_id": "INS-20261203201007-B94B07",
+  "status": "decided",
+  "status_cn": "已判定",
+  "destination": "reject",
+  "destination_cn": "剔除",
+  "decision_source": "fine",
+  "decision_source_cn": "精检",
+  "reason": "coarse_below_confidence_threshold_fine_verdict",
+  "features": {
+    "scratch_length_mm": 0.5,
+    "brightness_diff": 25.0
+  },
+  "deadline_ms": 5000,
+  "submitted_at": "2026-12-03T20:10:07.245+00:00",
+  "deadline_at": "2026-12-03T20:10:12.245+00:00",
+  "decided_at": "2026-12-03T20:10:07.832+00:00",
+  "early_start": true,
+  "coarse": {
+    "model": "coarse-screen-v1",
+    "version": "1.0.0",
+    "label": "pass",
+    "label_cn": "放行",
+    "confidence": 0.583603,
+    "threshold": 0.75,
+    "accepted": false,
+    "detail": {
+      "scratch_score": 0.4118,
+      "brightness_score": 0.425,
+      "risk_score": 0.4164,
+      "decision_boundary": 0.5,
+      "rule": "risk = 0.65*scratch_score + 0.35*brightness_score; reject if risk >= 0.5"
+    },
+    "configured_duration_ms": 400,
+    "inference_ms": 586.318,
+    "finished_at": "2026-12-03T20:10:07.832+00:00"
+  },
+  "fine": {
+    "state": "completed",
+    "job_id": "FJ-000012-CDBE",
+    "label": "reject",
+    "confidence": 0.591996,
+    "detail": {
+      "x_scratch": 0.4167,
+      "x_brightness": 0.4167,
+      "logit": 0.3722,
+      "p_reject": 0.592,
+      "rule": "logit = 2.2*x_scratch + 1.6*x_brightness + 0.8*x_scratch*x_brightness - 1.35"
+    },
+    "configured_duration_ms": 50,
+    "inference_ms": 50.107,
+    "queued_at": "2026-12-03T20:10:07.245+00:00",
+    "started_at": "2026-12-03T20:10:07.245+00:00",
+    "finished_at": "2026-12-03T20:10:07.296+00:00",
+    "result_used": true,
+    "late": false,
+    "superseded_by": null,
+    "awaiting_coarse": false,
+    "archived": false
+  },
+  "timeline": [
+    {
+      "t_ms": 0,
+      "at": "2026-12-03T20:10:07.245+00:00",
+      "event": "submitted",
+      "detail": {
+        "scratch_length_mm": 0.5,
+        "brightness_diff": 25.0,
+        "deadline_ms": 5000,
+        "early_start": true,
+        "t0": "accepted"
+      }
+    },
+    {
+      "t_ms": 0,
+      "at": "2026-12-03T20:10:07.245+00:00",
+      "event": "fine_early_enqueued",
+      "detail": {
+        "job_id": "FJ-000012-CDBE",
+        "priority": "speculative_early"
+      }
+    },
+    {
+      "t_ms": 0,
+      "at": "2026-12-03T20:10:07.245+00:00",
+      "event": "fine_started",
+      "detail": {
+        "job_id": "FJ-000012-CDBE",
+        "priority": "speculative_early",
+        "configured_duration_ms": 50
+      }
+    },
+    {
+      "t_ms": 0,
+      "at": "2026-12-03T20:10:07.245+00:00",
+      "event": "coarse_started",
+      "detail": {
+        "model": "coarse-screen-v1",
+        "configured_duration_ms": 400
+      }
+    },
+    {
+      "t_ms": 51,
+      "at": "2026-12-03T20:10:07.296+00:00",
+      "event": "fine_finished",
+      "detail": {
+        "job_id": "FJ-000012-CDBE",
+        "label": "reject",
+        "confidence": 0.591996,
+        "inference_ms": 50.107
+      }
+    },
+    {
+      "t_ms": 51,
+      "at": "2026-12-03T20:10:07.296+00:00",
+      "event": "fine_completed_awaiting_coarse",
+      "detail": {
+        "job_id": "FJ-000012-CDBE",
+        "label": "reject",
+        "confidence": 0.591996,
+        "note": "verdict deferred until coarse returns or deadline reached"
+      }
+    },
+    {
+      "t_ms": 587,
+      "at": "2026-12-03T20:10:07.832+00:00",
+      "event": "coarse_finished",
+      "detail": {
+        "label": "pass",
+        "confidence": 0.583603,
+        "threshold": 0.75,
+        "accepted": false,
+        "inference_ms": 586.318
+      }
+    },
+    {
+      "t_ms": 587,
+      "at": "2026-12-03T20:10:07.832+00:00",
+      "event": "fine_result_reused_after_coarse_failed",
+      "detail": {
+        "destination": "reject",
+        "source": "fine",
+        "confidence": 0.591996
+      }
+    },
+    {
+      "t_ms": 587,
+      "at": "2026-12-03T20:10:07.832+00:00",
+      "event": "verdict",
+      "detail": {
+        "destination": "reject",
+        "source": "fine",
+        "confidence": 0.591996
+      }
+    }
+  ]
+}

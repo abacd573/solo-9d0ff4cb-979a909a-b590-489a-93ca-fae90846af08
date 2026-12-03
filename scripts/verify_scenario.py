@@ -304,6 +304,137 @@ def main() -> int:
     rep.check("时间线含 late_fine_result_discarded",
               "late_fine_result_discarded" in late_events, f"events={sorted(late_events)}")
 
+    # ------------------------------------------------------------- 2.5 判定顺序
+    rep.section_start("2.5 提前精检先出结果时的判定顺序（精检不得越过粗筛定去向）")
+    api.put("/api/config",
+            {"coarse_duration_ms": 400, "fine_duration_ms": 50, "coarse_confidence_threshold": 0.75})
+
+    def submit_early(features: dict[str, Any], deadline_ms: int) -> tuple[str, dict[str, Any]]:
+        r = api.post("/api/inspections", {**features, "deadline_ms": deadline_ms, "early_start": True})
+        return r["submission_id"], r
+
+    def wait_fine_completed_first(sid: str) -> dict[str, Any]:
+        return wait_until(
+            lambda: (lambda x: x if x["fine"]["state"] == "completed" else None)(get_record(api, sid)),
+            timeout=3.0, interval=0.02, label=f"fine completed first {sid}",
+        )
+
+    def assert_pending(rec: dict[str, Any], label: str) -> None:
+        rep.check(f"{label}：精检完成时粗筛未返回 -> 单据仍为 processing",
+                  rec["status"] == "processing" and rec["destination"] is None
+                  and rec["decision_source"] is None,
+                  f"status={rec['status']} destination={rec['destination']} coarse={rec['coarse']}")
+        rep.check(f"{label}：精检已完成、其结果待判（awaiting_coarse=true, result_used=false）",
+                  rec["fine"].get("awaiting_coarse") is True and rec["fine"]["result_used"] is False,
+                  f"fine.state={rec['fine']['state']} label={rec['fine']['label']} "
+                  f"awaiting_coarse={rec['fine'].get('awaiting_coarse')}")
+
+    # 2.5a 精检先完成、粗筛随后达标 -> 用粗筛，精检结果只留档。
+    sid, _ = submit_early(CLEAR_PASS, 5000)
+    rec = wait_fine_completed_first(sid)
+    assert_pending(rec, "粗筛达标")
+    events = {e["event"] for e in rec["timeline"]}
+    rep.check("粗筛达标：精检完成时留有待判事件", "fine_completed_awaiting_coarse" in events,
+              f"events={sorted(events)}")
+    final = wait_terminal(api, sid, timeout=3.0)
+    rep.check("粗筛达标：最终来源=粗筛 coarse、去向=pass",
+              final["decision_source"] == "coarse" and final["destination"] == "pass",
+              f"source={final['decision_source']} dest={final['destination']}")
+    rep.check("粗筛达标：精检结果未采用(result_used=false)",
+              final["fine"]["result_used"] is False,
+              f"fine.label={final['fine']['label']} superseded_by={final['fine']['superseded_by']}")
+    final_events = {e["event"] for e in final["timeline"]}
+    rep.check("粗筛达标：时间线记录已完成精检被留档",
+              "fine_result_archived_not_used" in final_events, f"events={sorted(final_events)}")
+    times = {e["event"]: e["t_ms"] for e in final["timeline"]}
+    rep.check("粗筛达标：精检确实先于粗筛出结果",
+              times.get("fine_finished", 10**9) < times.get("coarse_finished", -1),
+              f"fine_finished={times.get('fine_finished')} coarse_finished={times.get('coarse_finished')}")
+
+    # 2.5b 精检先完成、粗筛随后不达标 -> 复用已完成的精检结果。
+    sid, _ = submit_early(AMBIGUOUS, 5000)
+    rec = wait_fine_completed_first(sid)
+    assert_pending(rec, "粗筛不达标")
+    final = wait_terminal(api, sid, timeout=3.0)
+    rep.check("粗筛不达标：最终来源=精检 fine",
+              final["decision_source"] == "fine", f"source={final['decision_source']}")
+    rep.check("粗筛不达标：去向与已完成的精检标签一致",
+              final["destination"] == final["fine"]["label"],
+              f"dest={final['destination']} fine.label={final['fine']['label']}")
+    rep.check("粗筛不达标：复用已完成精检(result_used=true, awaiting_coarse=false)",
+              final["fine"]["result_used"] is True and final["fine"].get("awaiting_coarse") is False,
+              f"result_used={final['fine']['result_used']} awaiting={final['fine'].get('awaiting_coarse')}")
+    final_events = {e["event"] for e in final["timeline"]}
+    rep.check("粗筛不达标：时间线含 fine_result_reused_after_coarse_failed",
+              "fine_result_reused_after_coarse_failed" in final_events, f"events={sorted(final_events)}")
+    fine_finish_events = [e for e in final["timeline"] if e["event"] == "fine_finished"]
+    rep.check("粗筛不达标：精检只推理一次（无第二次 fine_started）",
+              len(fine_finish_events) == 1
+              and sum(1 for e in final["timeline"] if e["event"] == "fine_started") == 1,
+              f"fine_finished={len(fine_finish_events)}")
+
+    # 2.5c 精检完成但到点粗筛仍未返回 -> 转人工；迟到粗筛只留档。
+    api.put("/api/config", {"coarse_duration_ms": 900, "fine_duration_ms": 50})
+    sid, _ = submit_early(AMBIGUOUS, 250)
+    manual = wait_until(
+        lambda: (lambda x: x if x["status"] == "manual" else None)(get_record(api, sid)),
+        timeout=3.0, interval=0.02, label="manual while fine completed",
+    )
+    rep.check("到期未回：精检已完成但粗筛未回 -> 转人工 manual/timeout",
+              manual["destination"] == "manual" and manual["decision_source"] == "timeout"
+              and manual["fine"]["state"] == "completed" and manual["coarse"] is None,
+              f"dest={manual['destination']} source={manual['decision_source']} "
+              f"fine.state={manual['fine']['state']} coarse={manual['coarse']}")
+    rep.check("到期未回：已完成的精检结果未采用",
+              manual["fine"]["result_used"] is False,
+              f"result_used={manual['fine']['result_used']}")
+    decided_at = manual["decided_at"]
+    rep.check("到期未回：时间线记录精检结果留档",
+              "fine_result_archived_not_used" in {e["event"] for e in manual["timeline"]}, "")
+    late = wait_until(
+        lambda: (lambda x: x if x["coarse"] is not None else None)(get_record(api, sid)),
+        timeout=3.0, interval=0.02, label="late coarse result",
+    )
+    rep.check("到期未回：迟到粗筛不改判（仍 manual/timeout，decided_at 不变）",
+              late["destination"] == "manual" and late["decision_source"] == "timeout"
+              and late["decided_at"] == decided_at and late["coarse"]["late"] is True,
+              f"dest={late['destination']} source={late['decision_source']} late={late['coarse']['late']}")
+    rep.check("到期未回：时间线含 coarse_result_ignored",
+              "coarse_result_ignored" in {e["event"] for e in late["timeline"]}, "")
+
+    # 2.5d 精检实际返回后执行位照常释放，并按队列优先级接下一条任务。
+    api.put("/api/config", {"coarse_duration_ms": 300, "fine_duration_ms": 60})
+    sid_e, _ = submit_early(AMBIGUOUS, 5000)
+    wait_fine_completed_first(sid_e)
+    slot_free = wait_until(
+        lambda: (lambda s: s if s["occupied"] is False else None)(api.get("/api/fine-slot")),
+        timeout=3.0, interval=0.02, label="slot released after early fine",
+    )
+    rep.check("精检接位：提前精检实际返回后执行位释放（待判不占位）",
+              slot_free["occupied"] is False, f"occupied={slot_free['occupied']}")
+    sid_k = api.post("/api/inspections", {**AMBIGUOUS, "deadline_ms": 5000, "early_start": False})["submission_id"]
+    wait_until(
+        lambda: (lambda s: s if (s.get("occupant") or {}).get("submission_id") == sid_k else None)(
+            api.get("/api/fine-slot")
+        ),
+        timeout=3.0, interval=0.02, label="K takes slot",
+    )
+    rep.check("精检接位：下一条粗筛未达标任务按 P0 接上执行位",
+              True, f"occupant={sid_k}")
+    e_final = wait_terminal(api, sid_e, timeout=5.0)
+    k_final = wait_terminal(api, sid_k, timeout=5.0)
+    rep.check("精检接位：E 复用精检结果终判 fine",
+              e_final["decision_source"] == "fine" and e_final["fine"]["result_used"] is True,
+              f"E source={e_final['decision_source']} dest={e_final['destination']}")
+    rep.check("精检接位：K 正常走精检终判",
+              k_final["decision_source"] == "fine" and k_final["fine"]["result_used"] is True,
+              f"K source={k_final['decision_source']} dest={k_final['destination']}")
+    times_e = {e["event"]: e["t_ms"] for e in e_final["timeline"]}
+    times_k = {e["event"]: e["t_ms"] for e in k_final["timeline"]}
+    rep.check("精检接位：E 精检先结束，K 才上执行位",
+              times_e.get("fine_finished", 10**9) < times_k.get("fine_started", -1),
+              f"E fine_finished={times_e.get('fine_finished')} K fine_started={times_k.get('fine_started')}")
+
     # ------------------------------------------------------------- 3. 优先级
     rep.section_start("3. 唯一精检位调度：空出时优先已知粗筛未达标者（P0 压过提前 P1）")
     api.put("/api/config",

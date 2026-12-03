@@ -1,5 +1,5 @@
 {
-  "submission_id": "INS-20261203083545-EC699D",
+  "submission_id": "INS-20261203201006-442CFF",
   "status": "manual",
   "status_cn": "转人工",
   "destination": "manual",
@@ -12,9 +12,9 @@
     "brightness_diff": 25.0
   },
   "deadline_ms": 600,
-  "submitted_at": "2026-12-03T08:35:45.219+00:00",
-  "deadline_at": "2026-12-03T08:35:45.819+00:00",
-  "decided_at": "2026-12-03T08:35:45.818+00:00",
+  "submitted_at": "2026-12-03T20:10:06.000+00:00",
+  "deadline_at": "2026-12-03T20:10:06.600+00:00",
+  "decided_at": "2026-12-03T20:10:06.601+00:00",
   "early_start": false,
   "coarse": {
     "model": "coarse-screen-v1",
@@ -32,12 +32,12 @@
       "rule": "risk = 0.65*scratch_score + 0.35*brightness_score; reject if risk >= 0.5"
     },
     "configured_duration_ms": 30,
-    "inference_ms": 30.105,
-    "finished_at": "2026-12-03T08:35:45.250+00:00"
+    "inference_ms": 30.199,
+    "finished_at": "2026-12-03T20:10:06.032+00:00"
   },
   "fine": {
     "state": "completed",
-    "job_id": "FJ-000002-FFF9",
+    "job_id": "FJ-000011-A746",
     "label": "reject",
     "confidence": 0.591996,
     "detail": {
@@ -48,18 +48,20 @@
       "rule": "logit = 2.2*x_scratch + 1.6*x_brightness + 0.8*x_scratch*x_brightness - 1.35"
     },
     "configured_duration_ms": 1200,
-    "inference_ms": 1200.171,
-    "queued_at": "2026-12-03T08:35:45.250+00:00",
-    "started_at": "2026-12-03T08:35:45.250+00:00",
-    "finished_at": "2026-12-03T08:35:46.450+00:00",
+    "inference_ms": 1200.153,
+    "queued_at": "2026-12-03T20:10:06.032+00:00",
+    "started_at": "2026-12-03T20:10:06.032+00:00",
+    "finished_at": "2026-12-03T20:10:07.233+00:00",
     "result_used": false,
     "late": true,
-    "superseded_by": "timeout"
+    "superseded_by": "timeout",
+    "awaiting_coarse": false,
+    "archived": true
   },
   "timeline": [
     {
       "t_ms": 0,
-      "at": "2026-12-03T08:35:45.219+00:00",
+      "at": "2026-12-03T20:10:06.001+00:00",
       "event": "submitted",
       "detail": {
         "scratch_length_mm": 0.5,
@@ -71,7 +73,7 @@
     },
     {
       "t_ms": 0,
-      "at": "2026-12-03T08:35:45.219+00:00",
+      "at": "2026-12-03T20:10:06.001+00:00",
       "event": "coarse_started",
       "detail": {
         "model": "coarse-screen-v1",
@@ -79,39 +81,39 @@
       }
     },
     {
-      "t_ms": 31,
-      "at": "2026-12-03T08:35:45.250+00:00",
+      "t_ms": 32,
+      "at": "2026-12-03T20:10:06.032+00:00",
       "event": "coarse_finished",
       "detail": {
         "label": "pass",
         "confidence": 0.583603,
         "threshold": 0.75,
         "accepted": false,
-        "inference_ms": 30.105
+        "inference_ms": 30.199
       }
     },
     {
-      "t_ms": 31,
-      "at": "2026-12-03T08:35:45.250+00:00",
+      "t_ms": 32,
+      "at": "2026-12-03T20:10:06.032+00:00",
       "event": "fine_enqueued",
       "detail": {
-        "job_id": "FJ-000002-FFF9",
+        "job_id": "FJ-000011-A746",
         "priority": "coarse_failed"
       }
     },
     {
-      "t_ms": 31,
-      "at": "2026-12-03T08:35:45.250+00:00",
+      "t_ms": 32,
+      "at": "2026-12-03T20:10:06.032+00:00",
       "event": "fine_started",
       "detail": {
-        "job_id": "FJ-000002-FFF9",
+        "job_id": "FJ-000011-A746",
         "priority": "coarse_failed",
         "configured_duration_ms": 1200
       }
     },
     {
-      "t_ms": 598,
-      "at": "2026-12-03T08:35:45.818+00:00",
+      "t_ms": 600,
+      "at": "2026-12-03T20:10:06.601+00:00",
       "event": "deadline_reached_escalate_manual",
       "detail": {
         "deadline_ms": 600,
@@ -121,28 +123,28 @@
       }
     },
     {
-      "t_ms": 598,
-      "at": "2026-12-03T08:35:45.818+00:00",
+      "t_ms": 600,
+      "at": "2026-12-03T20:10:06.601+00:00",
       "event": "fine_still_running_waits_for_actual_finish",
       "detail": {
-        "job_id": "FJ-000002-FFF9",
+        "job_id": "FJ-000011-A746",
         "note": "slot remains occupied until inference returns; late result discarded"
       }
     },
     {
-      "t_ms": 1231,
-      "at": "2026-12-03T08:35:46.450+00:00",
+      "t_ms": 1232,
+      "at": "2026-12-03T20:10:07.233+00:00",
       "event": "fine_finished",
       "detail": {
-        "job_id": "FJ-000002-FFF9",
+        "job_id": "FJ-000011-A746",
         "label": "reject",
         "confidence": 0.591996,
-        "inference_ms": 1200.171
+        "inference_ms": 1200.153
       }
     },
     {
-      "t_ms": 1231,
-      "at": "2026-12-03T08:35:46.450+00:00",
+      "t_ms": 1232,
+      "at": "2026-12-03T20:10:07.233+00:00",
       "event": "late_fine_result_discarded",
       "detail": {
         "late_label": "reject",

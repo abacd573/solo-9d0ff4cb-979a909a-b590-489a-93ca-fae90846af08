@@ -1,24 +1,24 @@
-........                                                                 [100%]
+............                                                             [100%]
 =============================== warnings summary ===============================
-.venv/lib/python3.11/site-packages/starlette/testclient.py:40
-  /workspace/.venv/lib/python3.11/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+../tmp/gsb-venv/site/starlette/testclient.py:40
+  /tmp/gsb-venv/site/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
     _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
 
 tests/test_gateway.py::test_coarse_high_confidence_routes_pass_and_reject
-  /workspace/.venv/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py:2422: UnsupportedFieldAttributeWarning: The 'validation_alias' attribute with value AliasChoices(choices=['scratch_length_mm', 'scratch_length', 'scratch_len', 'scratch', '划痕长度']) was provided to the `Field()` function, which has no effect in the context it was used. 'validation_alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  /tmp/gsb-venv/site/pydantic/_internal/_generate_schema.py:2422: UnsupportedFieldAttributeWarning: The 'validation_alias' attribute with value AliasChoices(choices=['scratch_length_mm', 'scratch_length', 'scratch_len', 'scratch', '划痕长度']) was provided to the `Field()` function, which has no effect in the context it was used. 'validation_alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
     warnings.warn(
 
 tests/test_gateway.py::test_coarse_high_confidence_routes_pass_and_reject
-  /workspace/.venv/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py:2422: UnsupportedFieldAttributeWarning: The 'validation_alias' attribute with value AliasChoices(choices=['brightness_diff', 'brightness_difference', 'brightness_contrast', 'brightness', '亮度差']) was provided to the `Field()` function, which has no effect in the context it was used. 'validation_alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  /tmp/gsb-venv/site/pydantic/_internal/_generate_schema.py:2422: UnsupportedFieldAttributeWarning: The 'validation_alias' attribute with value AliasChoices(choices=['brightness_diff', 'brightness_difference', 'brightness_contrast', 'brightness', '亮度差']) was provided to the `Field()` function, which has no effect in the context it was used. 'validation_alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
     warnings.warn(
 
 tests/test_gateway.py::test_coarse_high_confidence_routes_pass_and_reject
-  /workspace/.venv/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py:2422: UnsupportedFieldAttributeWarning: The 'validation_alias' attribute with value AliasChoices(choices=['deadline_ms', 'deadline', 'timeout_ms', 'deadline_millis', '判定时限']) was provided to the `Field()` function, which has no effect in the context it was used. 'validation_alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  /tmp/gsb-venv/site/pydantic/_internal/_generate_schema.py:2422: UnsupportedFieldAttributeWarning: The 'validation_alias' attribute with value AliasChoices(choices=['deadline_ms', 'deadline', 'timeout_ms', 'deadline_millis', '判定时限']) was provided to the `Field()` function, which has no effect in the context it was used. 'validation_alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
     warnings.warn(
 
 tests/test_gateway.py::test_coarse_high_confidence_routes_pass_and_reject
-  /workspace/.venv/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py:2422: UnsupportedFieldAttributeWarning: The 'validation_alias' attribute with value AliasChoices(choices=['deadline_seconds', 'deadline_sec', 'deadline_s']) was provided to the `Field()` function, which has no effect in the context it was used. 'validation_alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  /tmp/gsb-venv/site/pydantic/_internal/_generate_schema.py:2422: UnsupportedFieldAttributeWarning: The 'validation_alias' attribute with value AliasChoices(choices=['deadline_seconds', 'deadline_sec', 'deadline_s']) was provided to the `Field()` function, which has no effect in the context it was used. 'validation_alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
     warnings.warn(
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-8 passed, 5 warnings in 3.92s
+12 passed, 5 warnings in 5.91s

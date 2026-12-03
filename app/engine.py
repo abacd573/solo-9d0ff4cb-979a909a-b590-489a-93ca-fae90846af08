@@ -11,13 +11,21 @@
    ``speculative_early`` 任务；粗筛确认未达标后把同一条任务提升为
    ``coarse_failed``（优先级 0）。调度永远先取 ``(priority, seq)`` 最小者，
    因此空出执行位时，已知粗筛未达标的工件优先于结果未知的提前任务。
-5. 时限到达仍无可用结论 -> 终判 ``manual / timeout``（转人工）。
+   精检位只在模型实际返回后释放，随后照常按队列优先级接下一单。
+5. **判定顺序以粗筛为准**：即使提前精检先返回，只要粗筛尚未出结果且未到时限，
+   送检单保持 ``processing``（精检 ``state=completed``、``awaiting_coarse=true``，
+   去向待判），不得越过粗筛直接定去向：
+   - 粗筛在时限内返回且置信度达标 -> 采用粗筛，已完成的精检结果仅留档；
+   - 粗筛在时限内返回但未达标 -> 复用已完成的精检结果作为终判（不再重复推理）。
+6. 时限到达仍无可用结论 -> 终判 ``manual / timeout``（转人工），
+   即使精检已经完成而粗筛仍未返回也一样：
    - 仍在队列里的精检任务直接取消；
    - **已经在跑的精检绝不中断**：执行位保持占用，直到模型调用真正返回；
    - 精检晚到的结果只记录在案（``fine.late=true`` / ``result_used=false``），
-     不得改写已经做出的转人工（或粗筛）结论。
-6. 所有状态迁移都在同一把 ``asyncio.Lock`` 下完成，看门狗与精检完成回调
-   之间的竞争由锁 + 状态检查串行化，保证“到点无结论才转人工、迟到不改判”。
+     不得改写已经做出的转人工（或粗筛）结论；终判后迟到的粗筛结果同样只留档。
+7. 所有状态迁移都在同一把 ``asyncio.Lock`` 下完成，看门狗、粗筛回调与精检完成回调
+   之间的竞争由锁 + 状态检查串行化，保证“判序不越过粗筛、到点无结论才转人工、
+   终判之后迟到结果不改判”。
 """
 from __future__ import annotations
 
@@ -146,6 +154,10 @@ class Submission:
             "result_used": False,
             "late": False,
             "superseded_by": None,
+            # 提前精检先于粗筛完成时为 True：结果已拿到，但必须等粗筛结果才能定去向。
+            "awaiting_coarse": False,
+            # 终判已经作出后该精检结果是否已按“仅留档”处理过，避免重复记录事件。
+            "archived": False,
         }
     )
     timeline: list[dict[str, Any]] = field(default_factory=list)
@@ -323,6 +335,9 @@ class InspectionEngine:
                     sub.decision_source = SOURCE_ERROR
                     sub.reason = "coarse_inference_error"
                     sub.decided_at = now_iso()
+                    if sub.fine.get("state") == "completed":
+                        # 精检先完成、正待粗筛定夺：粗筛异常转人工后，精检结果仅留档。
+                        self._archive_fine_result_locked(sub, superseded_by=SOURCE_ERROR)
                 self._cancel_queued_jobs_locked(sub_id, reason="coarse_error")
             return
 
@@ -393,10 +408,22 @@ class InspectionEngine:
                         "fine_running_continues_after_coarse_verdict",
                         job_id=job.job_id,
                     )
+                elif sub.fine.get("state") == "completed":
+                    # 提前精检已经先出结果、按规则一直待判：粗筛达标即按粗筛定案，
+                    # 已完成的精检结果仅留档，不参与去向。
+                    self._archive_fine_result_locked(sub, superseded_by=SOURCE_COARSE)
                 return
 
-            # 粗筛未达标 -> 采用精检。若已有提前任务则提升优先级，否则新建高优先级任务。
+            # 粗筛未达标 -> 采用精检。
             job = self._latest_job_for_submission_locked(sub_id)
+            if sub.fine.get("state") == "completed":
+                # 提前精检在粗筛返回前就已完成（或已上执行位跑完）：直接复用结果定案。
+                if job is not None and job.status == "queued":
+                    # 若还有排队的同名任务（正常工作流不会出现），撤销以免重复推理。
+                    job.status = "cancelled"
+                    sub.add_event("fine_queued_job_cancelled_after_completed", job_id=job.job_id)
+                self._decide_with_fine_locked(sub)
+                return
             if job is None:
                 job = self._add_job_locked(sub, PRIORITY_COARSE_FAILED)
                 sub.fine.update(
@@ -423,6 +450,26 @@ class InspectionEngine:
                 if job.status == "queued":
                     sub.fine["state"] = "queued"
             self._wake.set()
+
+    def _decide_with_fine_locked(self, sub: Submission) -> None:
+        """粗筛未达标、精检结果已可用时复用该结果作出终判（不再重复推理）。"""
+        label = sub.fine.get("label")
+        confidence = sub.fine.get("confidence")
+        sub.fine["awaiting_coarse"] = False
+        sub.fine["archived"] = False
+        sub.status = STATUS_DECIDED
+        sub.destination = label
+        sub.decision_source = SOURCE_FINE
+        sub.reason = "coarse_below_confidence_threshold_fine_verdict"
+        sub.decided_at = now_iso()
+        sub.fine["result_used"] = True
+        sub.add_event(
+            "fine_result_reused_after_coarse_failed",
+            destination=label,
+            source=SOURCE_FINE,
+            confidence=confidence,
+        )
+        sub.add_event("verdict", destination=label, source=SOURCE_FINE, confidence=confidence)
 
     # ------------------------------------------------------------------ deadline
     async def _deadline_watchdog(self, sub_id: str) -> None:
@@ -473,6 +520,9 @@ class InspectionEngine:
                     job_id=job.job_id,
                     note="slot remains occupied until inference returns; late result discarded",
                 )
+            elif sub.fine.get("state") == "completed":
+                # 精检先出结果、粗筛到点仍未返回：即使精检已完成也转人工，结果仅留档。
+                self._archive_fine_result_locked(sub, superseded_by=SOURCE_TIMEOUT)
 
     # ------------------------------------------------------------------ fine worker
     async def _fine_worker(self) -> None:
@@ -566,8 +616,22 @@ class InspectionEngine:
                     sub.add_event("verdict", destination="manual", source=SOURCE_ERROR)
                 return
 
+            if sub.status == STATUS_PROCESSING and sub.coarse is None:
+                # 关键语义：精检先于粗筛出结果时不得越过粗筛定去向。
+                # 先记下结果，送检单保持“处理中”，等粗筛返回再按规则定夺：
+                # 粗筛达标 -> 用粗筛；不达标 -> 复用本结果；到点仍无粗筛 -> 转人工。
+                sub.fine["awaiting_coarse"] = True
+                sub.add_event(
+                    "fine_completed_awaiting_coarse",
+                    job_id=job.job_id,
+                    label=result.label,
+                    confidence=result.confidence,
+                    note="verdict deferred until coarse returns or deadline reached",
+                )
+                return
+
             if sub.status == STATUS_PROCESSING:
-                # 正常路径：粗筛未达标 -> 精检结论作为最终去向。
+                # 正常路径：粗筛未达标（已被粗筛回调复用则会提前定案）-> 精检结论兜底。
                 sub.status = STATUS_DECIDED
                 sub.destination = result.label
                 sub.decision_source = SOURCE_FINE
@@ -582,25 +646,51 @@ class InspectionEngine:
                 )
             else:
                 # 终态已由超时（或粗筛高置信）确定：迟到/被取代的精检结果一律不改判。
-                sub.fine["result_used"] = False
-                if sub.decision_source == SOURCE_TIMEOUT:
-                    sub.fine["late"] = True
-                    sub.add_event(
-                        "late_fine_result_discarded",
-                        late_label=result.label,
-                        late_confidence=result.confidence,
-                        final_destination=sub.destination,
-                        final_source=sub.decision_source,
-                    )
-                else:
-                    sub.add_event(
-                        "superseded_fine_result_discarded",
-                        late_label=result.label,
-                        final_destination=sub.destination,
-                        final_source=sub.decision_source,
-                    )
+                self._archive_fine_result_locked(sub, late_result=result)
 
     # ------------------------------------------------------------------ helpers
+    def _archive_fine_result_locked(
+        self, sub: Submission, *, superseded_by: Optional[str] = None, late_result: Any = None
+    ) -> None:
+        """把已完成但与终判无关的精检结果仅留档（不改写去向/来源/decided_at）。
+
+        - ``superseded_by`` 显式传入：提前精检先出结果、粗筛随后达标时，记为该来源取代。
+        - ``late_result`` 传入：精检在终判之后才返回，按迟到结果留档。
+        """
+        if sub.fine.get("archived"):
+            return
+        sub.fine["archived"] = True
+        sub.fine["result_used"] = False
+        sub.fine["awaiting_coarse"] = False
+        if superseded_by is not None:
+            sub.fine["superseded_by"] = superseded_by
+        if late_result is not None:
+            if sub.decision_source == SOURCE_TIMEOUT:
+                sub.fine["late"] = True
+                sub.add_event(
+                    "late_fine_result_discarded",
+                    late_label=late_result.label,
+                    late_confidence=late_result.confidence,
+                    final_destination=sub.destination,
+                    final_source=sub.decision_source,
+                )
+            else:
+                sub.add_event(
+                    "superseded_fine_result_discarded",
+                    late_label=late_result.label,
+                    final_destination=sub.destination,
+                    final_source=sub.decision_source,
+                )
+        else:
+            sub.add_event(
+                "fine_result_archived_not_used",
+                label=sub.fine.get("label"),
+                confidence=sub.fine.get("confidence"),
+                final_destination=sub.destination,
+                final_source=sub.decision_source,
+                superseded_by=superseded_by,
+            )
+
     def _add_job_locked(self, sub: Submission, priority: int) -> FineJob:
         seq = next(self._seq)
         job = FineJob(

@@ -16,16 +16,16 @@
 | --- | --- |
 | FastAPI 推理网关，`/docs` 提交划痕长度、亮度差、判定时限 | `POST /api/inspections`（`app/schemas.py`），Swagger 由 FastAPI 自动生成在 `/docs`；根路径另有可视化面板 `/` |
 | 两个按特征分类、耗时可调的本地模型样例 | `app/models.py`：`CoarseScreenModel`（快速加权评分）、`FineInspectionModel`（归一化+交互项逻辑评分）；`duration_ms` 可经环境变量或 `PUT /api/models/{name}/duration`、`PUT /api/config` 热调 |
-| 粗筛置信度达标就用粗筛，未达标才采用精检 | 粗筛完成后比较 `confidence >= coarse_confidence_threshold`（默认 0.75）：达标即终判 `source=coarse`；否则入精检队，精检结论 `source=fine` 为准 |
+| 粗筛置信度达标就用粗筛，未达标才采用精检 | `confidence >= coarse_confidence_threshold`（默认 0.75）即终判 `source=coarse`；否则采用精检 `source=fine`。**提前精检先出结果时也不越过粗筛**：粗筛未返回且未到时限则单据保持 `processing`（`fine.awaiting_coarse=true`），粗筛达标用粗筛（精检只留档），粗筛不达标复用该已完成结果 |
 | 精检可提前开跑 | 请求可选 `early_start=true`（或设 `EARLY_START_DEFAULT=true`）：受理即入一条 `speculative_early`（P1）预判任务；粗筛确认未达标后**原地提升**为 `coarse_failed`（P0）；粗筛高置信时，排队中的预判任务撤销，已在跑的不打断 |
 | 只有一个执行位，空出时优先已知粗筛未达标的工件 | `app/engine.py` 中单个 `fine-worker-1` 协程串行消费；队列按 `(priority_rank, enqueue_seq)` 取任务，P0 永远先于 P1 |
 | 即使转人工，在跑的精检也要等实际结束才腾位 | 执行位 `slot_job_id` 只在 `await asyncio.to_thread(fine.predict, ...)` **真正返回后**清空；超时看门狗不取消 running 任务 |
 | 排队和推理共用从送检起算的时限 | 每件送检在受理瞬间记录 `t0` 与 `deadline_mono=t0+deadline_ms`；队列等待、粗筛、精检全部计入同一时限；看门狗到点触发 |
-| 到点没有可用结论就转人工，迟到结果不得改判 | 看门狗在锁内把仍 `processing` 的单据置为 `manual/timeout`；精检完成回调发现单据已终态时只写 `fine.late=true / result_used=false`，不更新去向与 `decided_at` |
+| 到点没有可用结论就转人工，迟到结果不得改判 | 看门狗在锁内把仍 `processing` 的单据置为 `manual/timeout`——**即使精检已完成，只要粗筛在时限内未返回也转人工**；终判后迟到的精检/粗筛结果只留档（`fine.late=true / result_used=false`、`coarse.late=true`），不更新去向与 `decided_at` |
 | 按送检号查询去向和判定来源 | `GET /api/inspections/{id}` 返回状态、去向（含中文）、来源（含中文）、粗筛/精检明细与完整时间线 |
 | 查看精检位由谁占用 | `GET /api/fine-slot` 返回 `occupied`、`occupant`（送检号/任务号/特征/已运行毫秒/配置耗时/优先级）与排队队列 |
 | Docker Compose 启动 | `Dockerfile` + `docker-compose.yml`（含可选 `verify` 实测服务） |
-| 收尾核对 + 实测 + 写明完成内容/结果/余项 | 见 [`REPORT.md`](./REPORT.md) 与 `reports/`（pytest 日志、41 项端到端断言日志与 JSON） |
+| 收尾核对 + 实测 + 写明完成内容/结果/余项 | 见 [`REPORT.md`](./REPORT.md) 与 `reports/`（pytest 日志、65 项端到端断言日志与 JSON） |
 
 ---
 
@@ -48,7 +48,7 @@ docker compose up --build
 docker compose down
 ```
 
-一键在 Compose 网络内跑端到端实测（粗筛分流、超时占位、P0/P1 优先级，41 项断言）：
+一键在 Compose 网络内跑端到端实测（粗筛分流、判定顺序、超时占位、P0/P1 优先级与精检接位，65 项断言）：
 
 ```bash
 docker compose --profile verify up --build --abort-on-container-exit verify
@@ -75,10 +75,10 @@ python3 -m venv .venv
 
 ```bash
 .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m pytest -q                                   # 8 个进程内集成测试
+.venv/bin/python -m pytest -q                                   # 12 个进程内集成测试
 .venv/bin/python scripts/verify_scenario.py \
     --base-url http://127.0.0.1:8000 \
-    --json-out reports/verify_result.json                       # 41 项端到端断言
+    --json-out reports/verify_result.json                       # 65 项端到端断言
 ```
 
 ---
@@ -217,12 +217,22 @@ curl -s -X PUT http://localhost:8000/api/config \
   - `0 = coarse_failed`：粗筛已确认置信度不足；
   - `1 = speculative_early`：提前开跑、粗筛结果尚未确认。
   粗筛未达标时，若该单已有提前任务则**升级同一任务**（不重复入队）。
+- **判定顺序（粗筛优先）**：精检完成时若粗筛尚未返回且未到时限，**不得以精检定去向**：
+  单据保持 `processing`，精检记 `state=completed, awaiting_coarse=true, result_used=false`
+  （时间线 `fine_completed_awaiting_coarse`）。粗筛随后返回时：
+  达标 → 终判 `source=coarse`，已完成的精检只留档（`superseded_by=coarse`、
+  `fine_result_archived_not_used`）；不达标 → 直接复用该已完成结果终判 `source=fine`
+  （`fine_result_reused_after_coarse_failed`），不重复推理。
+- **精检接位**：执行位只在模型实际返回后释放；提前精检即使先完成，也照常释放并按
+  `(priority_rank, enqueue_seq)` 接下一单（已完成待判的任务不占位）。
 - **时限看门狗**：每单一个任务，`asyncio.sleep(deadline - elapsed)` 后在全局锁内
-  检查 `status == processing` 才转人工；若精检/粗筛已先给出可用结论则看门狗空转退出。
-- **竞争与不改判**：所有状态迁移都在同一把 `asyncio.Lock` 下完成。精检完成回调
-  若发现单据已是 `manual/timeout`（或已被粗筛终判），只归档结果：
-  超时场景记 `fine.late=true, result_used=false`，并追加 `late_fine_result_discarded`
-  时间线事件；`destination / decision_source / decided_at` 均不再改变。
+  检查 `status == processing` 才转人工；若已有可用终判则看门狗空转退出。
+  **精检已完成但粗筛在时限内未返回，同样转人工**（精检结果 `result_used=false` 留档）。
+- **竞争与不改判**：所有状态迁移都在同一把 `asyncio.Lock` 下完成。终判作出后，
+  迟到的精检结果记 `fine.late=true, result_used=false` + `late_fine_result_discarded`
+  （若终判来源是粗筛则记 `superseded_fine_result_discarded`）；迟到的粗筛结果记
+  `coarse.late=true` + `coarse_result_ignored`。`destination / decision_source /
+  decided_at` 均不再改变。
 - **超时后的队列处理**：到点时仍 `queued`（从未上执行位）的精检任务直接取消；
   已 `running` 的任务继续跑完，执行位在其真实结束后才释放——这正是
   “超时占位”可被 `GET /api/fine-slot` 观测到的原因。
@@ -238,6 +248,18 @@ t≈631ms    看门狗到点：status=manual, source=timeout；此时 slot 仍�
            （occupant.started_elapsed≈599ms，fine.state=running）
 t≈1250ms   精检实际结束（inference_ms=1200.17）→ slot 释放；迟到结果 label=reject
            被标记 late=true / result_used=false；单据仍为 manual/timeout，decided_at 不变
+```
+
+### 判定顺序时序（实测数值）
+
+```
+配置 coarse=400ms / fine=50ms，early_start=true
+t≈51ms     精检先返回（completed）；粗筛未回 → 单据 processing，awaiting_coarse=true
+t≈401ms    粗筛返回：
+             达标（0.05/5, conf=1.0, pass）→ source=coarse/pass，精检结果只留档
+             不达标（0.5/25, conf=0.584）  → 复用精检结果 source=fine/reject
+到期限未回   coarse=900ms / deadline=250ms → t≈250ms 转 manual/timeout（精检已完成也不采用）
+             t≈900ms 迟到粗筛返回 → coarse.late=true，结论仍为 manual/timeout、decided_at 不变
 ```
 
 ### 优先级时序（实测数值）
@@ -321,9 +343,9 @@ confidence = max(p_reject, 1-p_reject)
 │   ├── engine.py          # 状态机 / 单精检位 worker / 优先级队列 / 时限看门狗
 │   └── dashboard.py        # 根路径可视化面板（内联 HTML/JS，无外部依赖）
 ├── scripts/
-│   └── verify_scenario.py # 零依赖端到端实测（41 项断言，可对任意 base-url）
+│   └── verify_scenario.py # 零依赖端到端实测（65 项断言，可对任意 base-url）
 ├── tests/
-│   └── test_gateway.py    # 8 个 pytest 进程内集成测试
+│   └── test_gateway.py    # 12 个 pytest 进程内集成测试
 ├── reports/                # 实测日志与样例 JSON（证据）
 ├── Dockerfile
 ├── docker-compose.yml      # gateway + 可选 verify profile

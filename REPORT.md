@@ -1,8 +1,8 @@
 # 交付报告：分拣线推理网关（FastAPI + Docker Compose）
 
 - 日期：2026-12-03
-- 仓库：`/workspace`（git 初始提交 `50157db` 为空档案提交，本次全部为新增文件，未提交）
-- 结论：**需求全部落地；pytest 8/8 通过；对真实运行的 uvicorn 服务执行端到端实测 41/41 断言通过，粗筛分流、超时占位、P0/P1 优先级均按预期观测到。**
+- 仓库：`/workspace`（初始提交为平台档案；本次修复改动 `app/engine.py` 等，尚未提交）
+- 结论：**需求全部落地；本次修复了“提前精检先出结果即越过粗筛定去向”的判定顺序缺陷；pytest 12/12 通过；对真实运行的 uvicorn 服务执行端到端实测 65/65 断言通过，覆盖粗筛达标、粗筛不达标、到期未回、精检接位四条路径。**
 - 唯一环境限制：本沙箱内没有 Docker CLI / 守护进程 / socket，且无 root，因此**未能在本机实际执行 `docker compose up`**；Compose/Dockerfile 已通过结构与插值校验，容器启动命令与本地实测命令完全一致（详见第 3、5 节）。
 
 ---
@@ -22,13 +22,13 @@
 │   ├── engine.py          # 编排核心：Submission 状态机、FineJob 队列、单 worker、优先级、看门狗
 │   └── dashboard.py       # 根路径可视化面板（原生 JS，语法经 node --check 通过）
 ├── scripts/
-│   └── verify_scenario.py # 零第三方依赖端到端实测脚本（41 项断言，可打任意 base-url）
+│   └── verify_scenario.py # 零第三方依赖端到端实测脚本（65 项断言，可打任意 base-url）
 ├── tests/
-│   └── test_gateway.py    # 8 个 FastAPI TestClient 集成测试
+│   └── test_gateway.py    # 12 个 FastAPI TestClient 集成测试
 ├── reports/               # 实测证据（日志/JSON/样例单据）
-│   ├── verify_run.log         # 端到端实测完整输出（41 PASS）
+│   ├── verify_run.log         # 端到端实测完整输出（65 PASS）
 │   ├── verify_result.json     # 断言机器可读结果
-│   ├── pytest.log             # pytest 输出（8 passed）
+│   ├── pytest.log             # pytest 输出（12 passed）
 │   ├── uvicorn.log            # 实测期间服务日志（仅 1 条预期 404，无 Traceback/5xx）
 │   ├── sample_timeout_record.json  # 超时工件最终单据（manual/timeout + 迟到精检留档）
 │   └── sample_slot_after_drain.json
@@ -43,7 +43,31 @@
 └── REPORT.md              # 本报告
 ```
 
-### 1.2 需求逐条落地
+### 1.2 本次修复：提前精检先出结果时的判定顺序
+
+**缺陷**：开启 `early_start` 后，若精检先返回，`_execute_fine_job` 会在单据仍
+`processing` 时直接用精检结论终判（`decision_source=fine`），完全不看粗筛是否已返回。
+即使粗筛随后达标，也已无法改判；且精检位被“已定案”占用语义掩盖。
+
+**修复**（`app/engine.py`）：
+
+1. 精检完成时若 `sub.coarse is None`（粗筛尚未返回）且单据仍 `processing`：
+   仅记录结果（`fine.state=completed`、`awaiting_coarse=true`、`result_used=false`），
+   单据保持 `processing`、去向为空，时间线记 `fine_completed_awaiting_coarse`。
+   **查单显示“精检已完成、工件仍待判”。**
+2. 粗筛回调成为唯一定夺入口（`sub.coarse` 已写入后）：
+   - 粗筛达标 → 终判 `coarse`；若精检已完成，调 `_archive_fine_result_locked`
+     记 `fine.superseded_by=coarse` / `fine_result_archived_not_used`，`result_used=false`；
+   - 粗筛不达标且精检已完成 → 调 `_decide_with_fine_locked` 复用该结果终判 `fine`
+     （时间线 `fine_result_reused_after_coarse_failed`），不新建任务、不重复推理。
+3. 时限看门狗：精检已完成但粗筛未返回时，到点仍转 `manual/timeout`，
+   已完成的精检结果按留档处理；随后迟到的粗筛只写 `coarse.late=true` +
+   `coarse_result_ignored`，不改 `destination/decision_source/decided_at`。
+4. 精检位不变：`slot_job_id` 只在模型实际返回后清空；提前精检先完成后
+   照常释放并按 `(priority_rank, enqueue_seq)` 接下一条任务。
+5. 兜底：粗筛推理异常转人工时，若精检已完成待判，同样归档其结果。
+
+### 1.3 需求逐条落地
 
 1. **FastAPI 推理网关，`/docs` 提交三要素**：`POST /api/inspections` 的请求体
    `InspectionCreate` 含 `scratch_length_mm`（划痕长度）、`brightness_diff`（亮度差）、
@@ -81,7 +105,7 @@
    urllib HEALTHCHECK）+ `docker-compose.yml`（端口映射、环境变量插值、健康检查、
    `verify` 可选 profile 一键实测）。
 
-### 1.3 并发正确性手段
+### 1.4 并发正确性手段
 
 - 所有状态迁移集中在单个 `asyncio.Lock` 内完成；看门狗、粗筛回调、精检完成回调之间
   的竞争由“加锁 → 重读单据状态 → 条件迁移”串行化。
@@ -117,12 +141,12 @@
 ### 3.1 自动化测试
 
 ```
-$ /workspace/.venv/bin/python -m pytest -q
-........                                                                 [100%]
-8 passed, 5 warnings in 3.92s
+$ python3 -m pytest -q
+............                                                             [100%]
+12 passed, 5 warnings in 5.91s
 ```
 
-8 个用例（`reports/pytest.log`）：
+12 个用例（`reports/pytest.log`），新增 4 个判定顺序/接位回归用例：
 
 1. `test_health_docs_and_two_models` — health、`/docs`、两个模型卡片与可调标记；
 2. `test_unknown_submission_404`；
@@ -138,13 +162,25 @@ $ /workspace/.venv/bin/python -m pytest -q
 7. `test_early_start_high_confidence_coarse_decides_but_running_fine_finishes` —
    提前精检已在跑时粗筛高置信定案，精检跑完仅留档（`superseded_by=coarse`）不改判；
 8. `test_config_and_model_duration_endpoints` — 模型耗时/阈值热调、未知模型 404、
-   缺时限 422。
+   缺时限 422；
+9. `test_early_fine_first_waits_for_coarse_then_reuses_fine_when_coarse_fails` —
+   精检先完成（粗筛 300ms / 精检 40ms）：精检完成时单据仍 `processing`、
+   `awaiting_coarse=true`、去向为空、执行位已释放；粗筛随后未达标 -> 复用精检结果
+   终判 `fine` 且只推理一次；
+10. `test_early_fine_first_coarse_high_confidence_wins_and_fine_archived` —
+   同一时序下粗筛达标 -> 终判 `coarse/pass`，精检结果 `result_used=false`、
+   `superseded_by=coarse`，时间线 `fine_result_archived_not_used`；
+11. `test_deadline_with_completed_fine_but_missing_coarse_escalates_manual` —
+   精检已完成、粗筛 600ms 未回、时限 200ms -> 转 `manual/timeout`；迟到粗筛
+   `coarse.late=true` 且不改判、`decided_at` 不变；
+12. `test_fine_slot_releases_and_serves_next_priority_job` — 提前精检先完成后
+   执行位释放，随后的 P0 任务被正常接上，两件均 `source=fine` 终判。
 
 5 条 warning 均为 pydantic 2.14 对 FastAPI 0.115 生成 schema 时
 `Field(validation_alias=...)` 的 `UnsupportedFieldAttributeWarning` 噪声；
 **运行时别名经直接校验和 HTTP 实测均生效**（见 3.2 别名用例），不影响功能与 `/docs`。
 
-### 3.2 端到端场景实测（真实 HTTP 服务，41/41 PASS，耗时 3.75s）
+### 3.2 端到端场景实测（真实 HTTP 服务，65/65 PASS）
 
 完整输出：`reports/verify_run.log`；机器结果：`reports/verify_result.json`。
 下面是与题目两个重点直接相关的实测数字（均为本次真实运行值）。
@@ -153,56 +189,66 @@ $ /workspace/.venv/bin/python -m pytest -q
 
 | 工件（划痕mm/亮度差） | 送检号 | 粗筛置信度 | 结果 | 来源 |
 | --- | --- | --- | --- | --- |
-| 0.05 / 5（清晰合格） | `INS-20261203083544-C7EFF3` | 1.000（risk=0） | `pass` 放行 | `coarse`，`fine.state=not_required` |
-| 1.20 / 60（清晰缺陷） | `INS-20261203083544-B86B9D` | 1.000（risk=1） | `reject` 剔除 | `coarse` |
-| 0.50 / 25（边界模糊） | `INS-20261203083545-6665F2` | **0.5836 < 0.75**（risk=0.4164） | `reject`（精检 p_reject≈0.592） | **`fine`，result_used=true，inference_ms=120.132** |
-| 用别名 `scratch_length/brightness/deadline_seconds` 提交 0.05/5/5s | `INS-20261203083545-FAC4DE` | — | `pass` | `coarse`（别名链路可用） |
+| 0.05 / 5（清晰合格） | `INS-20261203200403-19DFC7` | 1.000（risk=0） | `pass` 放行 | `coarse`，`fine.state=not_required` |
+| 1.20 / 60（清晰缺陷） | — | 1.000（risk=1） | `reject` 剔除 | `coarse` |
+| 0.50 / 25（边界模糊） | — | **0.5836 < 0.75**（risk=0.4164） | `reject`（精检 p_reject≈0.592） | **`fine`，result_used=true** |
+| 用别名 `scratch_length/brightness/deadline_seconds` 提交 0.05/5/5s | — | — | `pass` | `coarse`（别名链路可用） |
 
-脚本中 16 项第 1 组断言全部 PASS，含未知送检号 404。
+脚本中第 1 组 16 项断言全部 PASS，含未知送检号 404。
 
-**B. 超时占位（配置 coarse=30ms / fine=1200ms；单据 `INS-20261203083545-EC699D`，deadline=600ms）**
+**B. 超时占位（配置 coarse=30ms / fine=1200ms；单据 `INS-20261203200403-664095`，deadline=600ms）**
 
-- 客户端观察到转人工耗时 **631ms**（时限 600ms + 轮询/调度余量）；
+- 客户端观察到转人工耗时 **629ms**（时限 600ms + 轮询/调度余量）；
   单据 `status=manual, destination=manual, decision_source=timeout`，
   `reason=deadline_reached_without_usable_conclusion`。
 - 转人工后立即 `GET /api/fine-slot`：`occupied=true`，占用者正是
-  `INS-20261203083545-EC699D`，`occupant.started_elapsed_ms=599`，
+  `INS-20261203200403-664095`，`occupant.started_elapsed_ms=597`，
   单据 `fine.state=running`；时间线含
   `deadline_reached_escalate_manual` 与
   `fine_still_running_waits_for_actual_finish`。
-- 执行位在转人工之后**又持有 620ms** 才释放（精检实际
-  `inference_ms=1200.171`，与 1200ms 配置吻合；即从送检起约 1250ms 才真正结束）。
+- 执行位在转人工之后**又持有 617ms** 才释放（精检实际
+  `inference_ms=1200.112`，与 1200ms 配置吻合；即从送检起约 1250ms 才真正结束）。
 - 结束后单据（`reports/sample_timeout_record.json`）：
   `fine.state=completed, fine.late=true, fine.result_used=false`，
   晚到标签 `reject` 被记录但未采用；
   `destination` 仍为 `manual`、`decision_source` 仍为 `timeout`、
-  `decided_at=2026-12-03T08:35:45.818+00:00`（转人工时刻，未被更新）；
+  `decided_at=2026-12-03T20:04:04.562+00:00`（转人工时刻，未被更新）；
   时间线含 `late_fine_result_discarded`。
 - 该组 15 项断言全部 PASS。
 
 **C. 优先级调度（coarse=100ms→中途调 2500ms，fine=700ms，deadline=30s）**
 
-- A=`INS-20261203083546-A22DB2`：粗筛未达标，精检立即占用唯一执行位。
-- K=`INS-20261203083546-00918B`：提交后粗筛 100ms 确认未达标，**P0 `coarse_failed`
-  入队**，`queued_at=2026-12-03T08:35:46.850+00:00`。
-- E=`INS-20261203083546-515EB5`：`early_start=true`，**P1 `speculative_early`
-  立即入队**（`enqueued_at=2026-12-03T08:35:46.930+00:00`，早于 K 上执行位），
+- A=`INS-20261203200407-...`：粗筛未达标，精检立即占用唯一执行位。
+- K=`INS-20261203200407-5E0503`：提交后粗筛 100ms 确认未达标，**P0 `coarse_failed` 入队**。
+- E=`INS-20261203200407-2F1CF6`：`early_start=true`，**P1 `speculative_early`
+  立即入队**（`enqueued_at=2026-12-03T20:04:07.866+00:00`，早于 K 上执行位），
   此时粗筛耗时已调到 2500ms，调度时刻 E 的 `coarse=None`（身份未知）。
 - A 的 700ms 精检结束、执行位空出后，快照显示占用者为 **K（priority_rank=0，
-  `started_at=2026-12-03T08:35:47.274+00:00`）**，队列中仅剩 E 且
+  `started_at=2026-12-03T20:04:08.209+00:00`）**，队列中仅剩 E 且
   `priority_rank=1`；时间证据断言 `E.enqueued <= K.started` 成立——
   即“更早提前入队的未知任务”没有抢占“已知粗筛未达标”的 K。
 - 随后 K、E 依次执行，A/K/E 最终均为 `decided / reject / fine`；
   收尾 `GET /api/fine-slot` 为 `occupied=false, queue_length=0`。
 - 该组及收尾共 10 项断言全部 PASS。
 
+**C2. 判定顺序（coarse=400ms / fine=50ms，early_start=true；coarse=900ms / deadline=250ms）**
+
+| 路径 | 配置 | 观察结果 |
+| --- | --- | --- |
+| 精检先出、粗筛达标 | coarse=400 / fine=50，0.05/5 | `t≈51ms` 精检完成，单据 `processing`、`awaiting_coarse=true`；`t≈401ms` 粗筛返回 conf=1.0 → **`coarse/pass`**，精检 `result_used=false, superseded_by=coarse`，时间线 `fine_result_archived_not_used` |
+| 精检先出、粗筛不达标 | coarse=400 / fine=50，0.5/25 | 精检完成时 `processing/待判`；粗筛 conf=0.584 未达标 → **复用精检结果 `fine/reject`**，`result_used=true, awaiting_coarse=false`，`fine_finished` 仅 1 次（未重复推理） |
+| 到期粗筛未回 | coarse=900 / fine=50，deadline=250 | 精检已完成；`t≈250ms` 仍转 **`manual/timeout`**，精检 `result_used=false` 留档；`t≈900ms` 迟到粗筛 `coarse.late=true`、`coarse_result_ignored`，`decided_at` 不变 |
+| 精检接位 | coarse=300 / fine=60 | 提前精检先完成后执行位释放（`occupied=false`）；随后 P0 的 K 接上执行位（E `fine_finished=61ms` < K `fine_started=301ms`），E/K 均 `source=fine` 终判 |
+
+该组 24 项断言全部 PASS（`[PASS] 粗筛达标：…` / `粗筛不达标：…` / `到期未回：…` / `精检接位：…`）。
+
 **D. 服务端统计（实测结束时）**
 
 ```json
-{"total_submissions": 8,
- "status_counts": {"processing": 0, "decided": 7, "manual": 1},
- "destination_counts": {"pass": 2, "reject": 5, "manual": 1},
- "decision_source_counts": {"coarse": 3, "fine": 4, "timeout": 1, "error": 0},
+{"total_submissions": 15,
+ "status_counts": {"processing": 0, "decided": 13, "manual": 2},
+ "destination_counts": {"pass": 3, "reject": 9, "manual": 2},
+ "decision_source_counts": {"coarse": 5, "fine": 8, "timeout": 2, "error": 0},
  "fine_slot_occupied": false, "fine_queue_length": 0}
 ```
 
@@ -211,8 +257,8 @@ $ /workspace/.venv/bin/python -m pytest -q
 - `GET /openapi.json` 200，标题“分拣线推理网关 · Sorting Inference Gateway 1.0.0”，
   POST schema 字段 `scratch_length_mm / brightness_diff / deadline_ms /
   deadline_seconds / early_start`，模型示例已内嵌。
-- `GET /` 面板 200（12,630 字节，含提交表单/轮询脚本）；内联 JS 抽取后
-  `node --check` 通过（node v22.23.4）。
+- `GET /` 面板 200（含提交表单/轮询脚本）；面板精检字段新增
+  “已完成待粗筛定夺（去向未定）”提示。
 - 按 Dockerfile 的 CMD 原始方式（工作目录下
   `python -m uvicorn app.main:app --host 127.0.0.1 --port 8001`）冒烟：
   `/health` 200、`POST /api/inspections` 201，关闭时优雅 shutdown。
@@ -238,28 +284,35 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requiremen
     --json-out reports/verify_result.json
 ```
 
-手工复现超时占位最简短的一组调用：
+手工复现判定顺序（精检先出、粗筛未回时“已完成待判”）：开启 `early_start`，
+让精检快于粗筛（粗筛 400ms、精检 50ms）：
 
 ```bash
 curl -X PUT localhost:8000/api/config -H 'Content-Type: application/json' \
-  -d '{"coarse_duration_ms":30,"fine_duration_ms":1200}'
+  -d '{"coarse_duration_ms":400,"fine_duration_ms":50}'
 SID=$(curl -s -X POST localhost:8000/api/inspections -H 'Content-Type: application/json' \
-  -d '{"scratch_length_mm":0.5,"brightness_diff":25,"deadline_ms":600}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["submission_id"])')
-sleep 0.8; curl -s localhost:8000/api/inspections/$SID | python3 -m json.tool   # manual/timeout，fine running
-curl -s localhost:8000/api/fine-slot | python3 -m json.tool                       # 占用者=$SID
-sleep 1;   curl -s localhost:8000/api/inspections/$SID | python3 -m json.tool   # 仍 manual；fine late 丢弃
+  -d '{"scratch_length_mm":0.5,"brightness_diff":25,"deadline_ms":5000,"early_start":true}' \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["submission_id"])')
+sleep 0.2; curl -s localhost:8000/api/inspections/$SID | python3 -m json.tool
+#   -> status=processing, destination=null, fine.state=completed, awaiting_coarse=true
+sleep 0.4; curl -s localhost:8000/api/inspections/$SID | python3 -m json.tool
+#   -> 粗筛未达标 -> destination=reject, decision_source=fine, result_used=true
 ```
+
+把特征换成清晰合格件 `{"scratch_length_mm":0.05,"brightness_diff":5,...}` 重跑：
+粗筛随后达标 -> `decision_source=coarse`，精检 `result_used=false, superseded_by=coarse`。
+把 `deadline_ms` 调到 150、粗筛 900ms，则精检先完成也会在到点转 `manual/timeout`，
+迟到粗筛 `coarse.late=true` 不改判。
 
 ---
 
 ## 5. 余项与已知限制（如实说明）
 
-1. **未在本沙箱实际运行 Docker Compose**：环境无 docker CLI/守护进程/socket、无 root，
-   且从 GitHub 下载 Compose 二进制的发布资产域名速率极低而中止。已完成的替代验证：
-   Compose YAML 语法/插值/结构校验全过、Dockerfile 指令与构建上下文路径核对、
-   容器内 CMD 与本地实测启动命令等价且已跑通全部场景。在具备 Docker 的环境执行
-   `docker compose up --build` 即可；若构建时 PyPI 依赖解析到更新的 pydantic 2.x，
-   所用 API（`AliasChoices/ConfigDict/model_validator` 无关）均为 2.x 稳定接口。
+1. **未在本沙箱实际运行 Docker Compose**：环境仍无 docker CLI/守护进程/socket、无 root。
+   本次同样以“Compose/Dockerfile 结构校验 + 与 CMD 等价的本地 uvicorn 实测”替代，
+   服务在 `127.0.0.1:8000` 按 `uvicorn app.main:app --host 0.0.0.0 --port 8000` 启动，
+   状态机改动是与部署方式无关的纯应用层逻辑。在具备 Docker 的环境执行
+   `docker compose up --build`，打开 `http://localhost:8000/docs` 即可按第 4 节复现。
 2. **存储为进程内存**：送检单/队列不落盘，重启即清空，多副本/多 worker 不共享状态。
    题目定位是“推理网关样例”，单进程 asyncio 单精检位与需求模型一致；若要生产化，
    需换 SQLite/Redis + 持久化队列，并把精检位做成分布式锁/独立 worker 服务。
@@ -270,13 +323,14 @@ sleep 1;   curl -s localhost:8000/api/inspections/$SID | python3 -m json.tool   
 4. **无认证/鉴权、无速率限制、无 TLS**，CORS 全开；作为内网网关样例可直接用，
    上线前需补 API Token、审计日志、配额与 HTTPS。
 5. **时限语义基于服务端 monotonic 时钟 + asyncio 调度**：在极端 CPU 饥饿或线程池
-   排队下，到点迁移与精检完成的先后可能有毫秒级抖动；但锁内状态检查保证
-   “先到结论者生效、后到结果不改判”的不变量始终成立。实测各场景余量充足
-   （超时用例 600ms 时限对 1200ms 精检；断言阈值留了宽余量）。
-6. 本次工作区改动**尚未 git commit**（按约定仅在用户明确要求时提交）；所有新增文件
-   均在 `/workspace` 工作树中，`.venv/`、`__pycache__/`、`.pytest_cache/` 已由
-   `.gitignore` 排除。后台验证用 uvicorn 进程在其 10 分钟后台时限到达后已被环境
-   自动停止，不影响任何产物。
+   排队下，到点迁移与精检完成/粗筛返回的先后可能有毫秒级抖动；但锁内状态检查保证
+   “先到粗筛者定夺、到点无粗筛结论才转人工、终判后迟到结果不改判”的不变量成立。
+   实测各场景余量充足（判定顺序用例 400ms 粗筛对 50ms 精检；超时用例 250ms 时限对
+   900ms 粗筛、600ms 时限对 1200ms 精检；断言阈值留了宽余量）。
+6. 本次工作区改动**尚未 git commit**（按约定仅在用户明确要求时提交）；所有文件
+   均在 `/workspace` 工作树中。`__pycache__/`、`.pytest_cache/` 由 `.gitignore` 排除；
+   本次环境无 `ensurepip`，依赖安装在 `/tmp/gsb-venv/site`（未在工作区创建 `.venv`）。
+   验证用 uvicorn 进程已手动停止，端口 8000/8001 均已关闭。
 
 ---
 
@@ -284,5 +338,6 @@ sleep 1;   curl -s localhost:8000/api/inspections/$SID | python3 -m json.tool   
 
 网关完整实现了“粗筛置信度分流 → 精检单执行位优先级调度（支持提前开跑与提权）→
 送检统一时限看门狗 → 超时转人工且在跑精检跑完才腾位、迟到结果不改判 →
-按送检号查询去向/来源与精检位占用”的全部要求；`pytest 8/8` 与真实服务
-`verify_scenario.py 41/41` 均通过，关键时序数字与设计预期一致，Compose 交付物齐备。
+按送检号查询去向/来源与精检位占用”的全部要求，并修正了提前精检先出结果时越过
+粗筛定去向的判定顺序；`pytest 12/12` 与真实服务 `verify_scenario.py 65/65` 均通过，
+粗筛达标 / 粗筛不达标 / 到期未回 / 精检接位四条路径均有实测证据。

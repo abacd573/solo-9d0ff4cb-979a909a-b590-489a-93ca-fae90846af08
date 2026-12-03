@@ -9,7 +9,7 @@
 ==============================================================================
   1. 粗筛分流：置信度达标用粗筛，未达标用精检
 ==============================================================================
-  [PASS] 清晰合格件受理返回送检号  -- INS-20261203083544-C7EFF3
+  [PASS] 清晰合格件受理返回送检号  -- INS-20261203200403-19DFC7
   [PASS] 清晰合格件去向=放行 pass  -- destination=pass source=coarse
   [PASS] 清晰合格件判定来源=粗筛 coarse  -- source=coarse
   [PASS] 粗筛置信度达标(>=0.75)  -- confidence=1.0 threshold=0.75
@@ -21,55 +21,83 @@
   [PASS] 模糊件最终来源=精检 fine  -- source=fine destination=reject
   [PASS] 模糊件去向为 pass/reject 之一  -- destination=reject
   [PASS] 精检结果被采用(result_used=true)  -- fine.label=reject conf=0.591996
-  [PASS] 精检耗时按配置生效(>=100ms)  -- inference_ms=120.132 configured=120 端到端轮询观察=159ms
-  [PASS] 兼容别名(scratch_length/brightness/deadline_seconds)可提交并分流  -- id=INS-20261203083545-FAC4DE source=coarse
+  [PASS] 精检耗时按配置生效(>=100ms)  -- inference_ms=120.116 configured=120 端到端轮询观察=157ms
+  [PASS] 兼容别名(scratch_length/brightness/deadline_seconds)可提交并分流  -- id=INS-20261203200403-CD5E52 source=coarse
   [PASS] 未知送检号返回 404  -- status=404
 
 ==============================================================================
   2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）
 ==============================================================================
-  [PASS] 超时样例已受理（deadline=600ms，fine=1200ms）  -- INS-20261203083545-EC699D
-  [PASS] 到点转为 manual  -- 观察到转人工耗时 631ms（时限 600ms）
+  [PASS] 超时样例已受理（deadline=600ms，fine=1200ms）  -- INS-20261203200403-664095
+  [PASS] 到点转为 manual  -- 观察到转人工耗时 629ms（时限 600ms）
   [PASS] 判定来源记为 timeout  -- source=timeout reason=deadline_reached_without_usable_conclusion
   [PASS] 时间线含 deadline_reached_escalate_manual  -- events=['coarse_finished', 'coarse_started', 'deadline_reached_escalate_manual', 'fine_enqueued', 'fine_started', 'fine_still_running_waits_for_actual_finish', 'submitted']
   [PASS] 时间线记录在跑精检需等实际结束
-  [PASS] 转人工瞬间精检位仍被该送检号占用  -- occupied=True occupant=INS-20261203083545-EC699D started_elapsed=599ms
+  [PASS] 转人工瞬间精检位仍被该送检号占用  -- occupied=True occupant=INS-20261203200403-664095 started_elapsed=597ms
   [PASS] 超时瞬间精检状态=running（未被取消）  -- fine.state=running
-  [PASS] 精检实际结束后执行位才释放  -- 转人工后继续占位 620ms 才释放
-  [PASS] 占位时长符合 1200ms 精检耗时（转人工后还持有 ~500-900ms）  -- hold_after_manual=620ms
+  [PASS] 精检实际结束后执行位才释放  -- 转人工后继续占位 617ms 才释放
+  [PASS] 占位时长符合 1200ms 精检耗时（转人工后还持有 ~500-900ms）  -- hold_after_manual=617ms
   [PASS] 迟到精检已完成但结果未采用  -- fine.state=completed result_used=False
   [PASS] 迟到结果被标记 late=true  -- late=True label=reject
-  [PASS] 精检实际推理耗时约 1200ms  -- inference_ms=1200.171
-  [PASS] 送检单结论未被迟到结果改写（仍 manual/timeout，decided_at 不变）  -- destination=manual source=timeout decided_at=2026-12-03T08:35:45.818+00:00 vs 2026-12-03T08:35:45.818+00:00
+  [PASS] 精检实际推理耗时约 1200ms  -- inference_ms=1200.112
+  [PASS] 送检单结论未被迟到结果改写（仍 manual/timeout，decided_at 不变）  -- destination=manual source=timeout decided_at=2026-12-03T20:04:04.562+00:00 vs 2026-12-03T20:04:04.562+00:00
   [PASS] 时间线含 late_fine_result_discarded  -- events=['coarse_finished', 'coarse_started', 'deadline_reached_escalate_manual', 'fine_enqueued', 'fine_finished', 'fine_started', 'fine_still_running_waits_for_actual_finish', 'late_fine_result_discarded', 'submitted']
+
+==============================================================================
+  2.5 提前精检先出结果时的判定顺序（精检不得越过粗筛定去向）
+==============================================================================
+  [PASS] 粗筛达标：精检完成时粗筛未返回 -> 单据仍为 processing  -- status=processing destination=None coarse=None
+  [PASS] 粗筛达标：精检已完成、其结果待判（awaiting_coarse=true, result_used=false）  -- fine.state=completed label=pass awaiting_coarse=True
+  [PASS] 粗筛达标：精检完成时留有待判事件  -- events=['coarse_started', 'fine_completed_awaiting_coarse', 'fine_early_enqueued', 'fine_finished', 'fine_started', 'submitted']
+  [PASS] 粗筛达标：最终来源=粗筛 coarse、去向=pass  -- source=coarse dest=pass
+  [PASS] 粗筛达标：精检结果未采用(result_used=false)  -- fine.label=pass superseded_by=coarse
+  [PASS] 粗筛达标：时间线记录已完成精检被留档  -- events=['coarse_finished', 'coarse_started', 'fine_completed_awaiting_coarse', 'fine_early_enqueued', 'fine_finished', 'fine_result_archived_not_used', 'fine_started', 'submitted', 'verdict']
+  [PASS] 粗筛达标：精检确实先于粗筛出结果  -- fine_finished=51 coarse_finished=401
+  [PASS] 粗筛不达标：精检完成时粗筛未返回 -> 单据仍为 processing  -- status=processing destination=None coarse=None
+  [PASS] 粗筛不达标：精检已完成、其结果待判（awaiting_coarse=true, result_used=false）  -- fine.state=completed label=reject awaiting_coarse=True
+  [PASS] 粗筛不达标：最终来源=精检 fine  -- source=fine
+  [PASS] 粗筛不达标：去向与已完成的精检标签一致  -- dest=reject fine.label=reject
+  [PASS] 粗筛不达标：复用已完成精检(result_used=true, awaiting_coarse=false)  -- result_used=True awaiting=False
+  [PASS] 粗筛不达标：时间线含 fine_result_reused_after_coarse_failed  -- events=['coarse_finished', 'coarse_started', 'fine_completed_awaiting_coarse', 'fine_early_enqueued', 'fine_finished', 'fine_result_reused_after_coarse_failed', 'fine_started', 'submitted', 'verdict']
+  [PASS] 粗筛不达标：精检只推理一次（无第二次 fine_started）  -- fine_finished=1
+  [PASS] 到期未回：精检已完成但粗筛未回 -> 转人工 manual/timeout  -- dest=manual source=timeout fine.state=completed coarse=None
+  [PASS] 到期未回：已完成的精检结果未采用  -- result_used=False
+  [PASS] 到期未回：时间线记录精检结果留档
+  [PASS] 到期未回：迟到粗筛不改判（仍 manual/timeout，decided_at 不变）  -- dest=manual source=timeout late=True
+  [PASS] 到期未回：时间线含 coarse_result_ignored
+  [PASS] 精检接位：提前精检实际返回后执行位释放（待判不占位）  -- occupied=False
+  [PASS] 精检接位：下一条粗筛未达标任务按 P0 接上执行位  -- occupant=INS-20261203200407-530819
+  [PASS] 精检接位：E 复用精检结果终判 fine  -- E source=fine dest=reject
+  [PASS] 精检接位：K 正常走精检终判  -- K source=fine dest=reject
+  [PASS] 精检接位：E 精检先结束，K 才上执行位  -- E fine_finished=61 K fine_started=301
 
 ==============================================================================
   3. 唯一精检位调度：空出时优先已知粗筛未达标者（P0 压过提前 P1）
 ==============================================================================
-  · A=INS-20261203083546-A22DB2 已占用精检位（fine=700ms）
-  · K=INS-20261203083546-00918B 粗筛未达标，已以 P0 入队（queued_at=2026-12-03T08:35:46.850+00:00）
-  · E=INS-20261203083546-515EB5 提前预判任务以 P1 入队（enqueued_at=2026-12-03T08:35:46.930+00:00, priority=speculative_early）；其粗筛仍在跑（2500ms）
-  [PASS] 执行位空出后选中已知粗筛未达标的 K  -- occupant=INS-20261203083546-00918B priority=coarse_failed
+  · A=INS-20261203200407-C5368F 已占用精检位（fine=700ms）
+  · K=INS-20261203200407-5E0503 粗筛未达标，已以 P0 入队（queued_at=2026-12-03T20:04:07.787+00:00）
+  · E=INS-20261203200407-2F1CF6 提前预判任务以 P1 入队（enqueued_at=2026-12-03T20:04:07.866+00:00, priority=speculative_early）；其粗筛仍在跑（2500ms）
+  [PASS] 执行位空出后选中已知粗筛未达标的 K  -- occupant=INS-20261203200407-5E0503 priority=coarse_failed
   [PASS] 被选中的 K 优先级为 P0 coarse_failed  -- rank=0
-  [PASS] 提前预判的 E 仍在队列且为 P1 speculative_early  -- queue=[('515EB5', 'speculative_early')]
+  [PASS] 提前预判的 E 仍在队列且为 P1 speculative_early  -- queue=[('2F1CF6', 'speculative_early')]
   [PASS] 调度时刻 E 的粗筛尚未出结果（未知工件不抢占 P0）  -- coarse=None
-  [PASS] 时间证据：E 提前入队早于 K 上执行位（仍先选 K）  -- E enqueued=2026-12-03T08:35:46.930+00:00 <= K started=2026-12-03T08:35:47.274+00:00
+  [PASS] 时间证据：E 提前入队早于 K 上执行位（仍先选 K）  -- E enqueued=2026-12-03T20:04:07.866+00:00 <= K started=2026-12-03T20:04:08.209+00:00
 
 ==============================================================================
   4. 收尾：等待队列排空、恢复默认配置、汇总统计
 ==============================================================================
-  · A=INS-20261203083546-A22DB2 -> reject / fine
+  · A=INS-20261203200407-C5368F -> reject / fine
   [PASS] 优先级场景工件 A 最终正常终判  -- status=decided dest=reject source=fine
-  · K=INS-20261203083546-00918B -> reject / fine
+  · K=INS-20261203200407-5E0503 -> reject / fine
   [PASS] 优先级场景工件 K 最终正常终判  -- status=decided dest=reject source=fine
-  · E=INS-20261203083546-515EB5 -> reject / fine
+  · E=INS-20261203200407-2F1CF6 -> reject / fine
   [PASS] 优先级场景工件 E 最终正常终判  -- status=decided dest=reject source=fine
   [PASS] 队列最终排空、精检位空闲  -- occupied=False queue=0
-  · 统计: {"total_submissions": 8, "status_counts": {"processing": 0, "decided": 7, "manual": 1}, "destination_counts": {"pass": 2, "reject": 5, "manual": 1}, "decision_source_counts": {"coarse": 3, "fine": 4, "timeout": 1, "error": 0}, "fine_slot_occupied": false, "fine_queue_length": 0, "started_at": "2026-12-03T08:35:38.231+00:00"}
+  · 统计: {"total_submissions": 13, "status_counts": {"processing": 0, "decided": 11, "manual": 2}, "destination_counts": {"pass": 3, "reject": 8, "manual": 2}, "decision_source_counts": {"coarse": 4, "fine": 7, "timeout": 2, "error": 0}, "fine_slot_occupied": false, "fine_queue_length": 0, "started_at": "2026-12-03T20:03:55.407+00:00"}
 
-  实测脚本总耗时 3.8s，目标服务：http://127.0.0.1:8000
-  断言结果已写入 /workspace/reports/verify_result.json
+  实测脚本总耗时 6.7s，目标服务：http://127.0.0.1:8000
+  断言结果已写入 reports/verify_result.json
 
 ------------------------------------------------------------------------------
-  断言合计 41 项，通过 41，失败 0
+  断言合计 65 项，通过 65，失败 0
 ------------------------------------------------------------------------------

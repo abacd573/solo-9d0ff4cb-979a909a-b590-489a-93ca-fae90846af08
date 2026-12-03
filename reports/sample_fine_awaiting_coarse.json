@@ -1,0 +1,107 @@
+{
+  "submission_id": "INS-20261203201007-B94B07",
+  "status": "processing",
+  "status_cn": "处理中",
+  "destination": null,
+  "destination_cn": null,
+  "decision_source": null,
+  "decision_source_cn": null,
+  "reason": null,
+  "features": {
+    "scratch_length_mm": 0.5,
+    "brightness_diff": 25.0
+  },
+  "deadline_ms": 5000,
+  "submitted_at": "2026-12-03T20:10:07.245+00:00",
+  "deadline_at": "2026-12-03T20:10:12.245+00:00",
+  "decided_at": null,
+  "early_start": true,
+  "coarse": null,
+  "fine": {
+    "state": "completed",
+    "job_id": "FJ-000012-CDBE",
+    "label": "reject",
+    "confidence": 0.591996,
+    "detail": {
+      "x_scratch": 0.4167,
+      "x_brightness": 0.4167,
+      "logit": 0.3722,
+      "p_reject": 0.592,
+      "rule": "logit = 2.2*x_scratch + 1.6*x_brightness + 0.8*x_scratch*x_brightness - 1.35"
+    },
+    "configured_duration_ms": 50,
+    "inference_ms": 50.107,
+    "queued_at": "2026-12-03T20:10:07.245+00:00",
+    "started_at": "2026-12-03T20:10:07.245+00:00",
+    "finished_at": "2026-12-03T20:10:07.296+00:00",
+    "result_used": false,
+    "late": false,
+    "superseded_by": null,
+    "awaiting_coarse": true,
+    "archived": false
+  },
+  "timeline": [
+    {
+      "t_ms": 0,
+      "at": "2026-12-03T20:10:07.245+00:00",
+      "event": "submitted",
+      "detail": {
+        "scratch_length_mm": 0.5,
+        "brightness_diff": 25.0,
+        "deadline_ms": 5000,
+        "early_start": true,
+        "t0": "accepted"
+      }
+    },
+    {
+      "t_ms": 0,
+      "at": "2026-12-03T20:10:07.245+00:00",
+      "event": "fine_early_enqueued",
+      "detail": {
+        "job_id": "FJ-000012-CDBE",
+        "priority": "speculative_early"
+      }
+    },
+    {
+      "t_ms": 0,
+      "at": "2026-12-03T20:10:07.245+00:00",
+      "event": "fine_started",
+      "detail": {
+        "job_id": "FJ-000012-CDBE",
+        "priority": "speculative_early",
+        "configured_duration_ms": 50
+      }
+    },
+    {
+      "t_ms": 0,
+      "at": "2026-12-03T20:10:07.245+00:00",
+      "event": "coarse_started",
+      "detail": {
+        "model": "coarse-screen-v1",
+        "configured_duration_ms": 400
+      }
+    },
+    {
+      "t_ms": 51,
+      "at": "2026-12-03T20:10:07.296+00:00",
+      "event": "fine_finished",
+      "detail": {
+        "job_id": "FJ-000012-CDBE",
+        "label": "reject",
+        "confidence": 0.591996,
+        "inference_ms": 50.107
+      }
+    },
+    {
+      "t_ms": 51,
+      "at": "2026-12-03T20:10:07.296+00:00",
+      "event": "fine_completed_awaiting_coarse",
+      "detail": {
+        "job_id": "FJ-000012-CDBE",
+        "label": "reject",
+        "confidence": 0.591996,
+        "note": "verdict deferred until coarse returns or deadline reached"
+      }
+    }
+  ]
+}

@@ -142,7 +142,7 @@ function renderRecord(d){
     <span class="muted">原因</span><span>${d.reason || '—'}</span>
     <span class="muted">粗筛</span><span>${c.label ? (c.label==='pass'?'pass 放行':'reject 剔除')+' · 置信度 '+c.confidence+
         ' / 阈值 '+c.threshold+' · '+(c.accepted?'达标采用':'未达标')+' · '+c.inference_ms+'ms' : '未执行'}</span>
-    <span class="muted">精检</span><span>${f.state}${f.label ? ' · '+(f.label==='pass'?'pass':'reject')+' · 置信度 '+f.confidence : ''}${f.result_used ? ' · 结果已采用' : ''}${f.late ? ' · 迟到结果已丢弃' : ''}${f.superseded_by ? ' · 被 '+f.superseded_by+' 取代' : ''}</span>
+    <span class="muted">精检</span><span>${f.state}${f.label ? ' · '+(f.label==='pass'?'pass':'reject')+' · 置信度 '+f.confidence : ''}${f.awaiting_coarse ? ' · 已完成待粗筛定夺（去向未定）' : ''}${f.result_used ? ' · 结果已采用' : ''}${f.late ? ' · 迟到结果已丢弃' : ''}${f.superseded_by ? ' · 被 '+f.superseded_by+' 取代' : ''}</span>
   </div>`;
   html += `<ul class="tl">` + d.timeline.map(e =>
     `<li><span class="muted">+${e.t_ms}ms</span> <b>${e.event}</b> ${e.detail && Object.keys(e.detail).length ? '<span class="muted mono">'+JSON.stringify(e.detail)+'</span>' : ''}</li>`
