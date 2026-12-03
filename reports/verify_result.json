@@ -1,0 +1,252 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "elapsed_s": 3.75,
+  "checks": [
+    {
+      "section": "0. 服务就绪 / /docs 可访问",
+      "name": "GET /health 返回 ok",
+      "ok": true,
+      "detail": "{\"status\": \"ok\", \"service\": \"sorting-inference-gateway\", \"version\": \"1.0.0\", \"fine_slot_occupied\": false}"
+    },
+    {
+      "section": "0. 服务就绪 / /docs 可访问",
+      "name": "GET /docs 返回 Swagger 页面",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "0. 服务就绪 / /docs 可访问",
+      "name": "内置两个本地模型样例（coarse + fine）",
+      "ok": true,
+      "detail": "coarse-screen-v1@80ms, fine-inspect-v1@600ms"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "清晰合格件受理返回送检号",
+      "ok": true,
+      "detail": "INS-20261203083544-C7EFF3"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "清晰合格件去向=放行 pass",
+      "ok": true,
+      "detail": "destination=pass source=coarse"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "清晰合格件判定来源=粗筛 coarse",
+      "ok": true,
+      "detail": "source=coarse"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "粗筛置信度达标(>=0.75)",
+      "ok": true,
+      "detail": "confidence=1.0 threshold=0.75"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "粗筛达标时不触发精检",
+      "ok": true,
+      "detail": "fine.state=not_required"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "清晰缺陷件去向=剔除 reject",
+      "ok": true,
+      "detail": "destination=reject conf=1.0"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "清晰缺陷件判定来源=粗筛 coarse",
+      "ok": true,
+      "detail": "source=coarse"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "粗筛对清晰缺陷件置信度达标",
+      "ok": true,
+      "detail": "confidence=1.0"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "模糊件粗筛置信度未达标",
+      "ok": true,
+      "detail": "coarse conf=0.583603 risk=0.4164"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "模糊件最终来源=精检 fine",
+      "ok": true,
+      "detail": "source=fine destination=reject"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "模糊件去向为 pass/reject 之一",
+      "ok": true,
+      "detail": "destination=reject"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "精检结果被采用(result_used=true)",
+      "ok": true,
+      "detail": "fine.label=reject conf=0.591996"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "精检耗时按配置生效(>=100ms)",
+      "ok": true,
+      "detail": "inference_ms=120.132 configured=120 端到端轮询观察=159ms"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "兼容别名(scratch_length/brightness/deadline_seconds)可提交并分流",
+      "ok": true,
+      "detail": "id=INS-20261203083545-FAC4DE source=coarse"
+    },
+    {
+      "section": "1. 粗筛分流：置信度达标用粗筛，未达标用精检",
+      "name": "未知送检号返回 404",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "section": "2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）",
+      "name": "超时样例已受理（deadline=600ms，fine=1200ms）",
+      "ok": true,
+      "detail": "INS-20261203083545-EC699D"
+    },
+    {
+      "section": "2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）",
+      "name": "到点转为 manual",
+      "ok": true,
+      "detail": "观察到转人工耗时 631ms（时限 600ms）"
+    },
+    {
+      "section": "2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）",
+      "name": "判定来源记为 timeout",
+      "ok": true,
+      "detail": "source=timeout reason=deadline_reached_without_usable_conclusion"
+    },
+    {
+      "section": "2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）",
+      "name": "时间线含 deadline_reached_escalate_manual",
+      "ok": true,
+      "detail": "events=['coarse_finished', 'coarse_started', 'deadline_reached_escalate_manual', 'fine_enqueued', 'fine_started', 'fine_still_running_waits_for_actual_finish', 'submitted']"
+    },
+    {
+      "section": "2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）",
+      "name": "时间线记录在跑精检需等实际结束",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）",
+      "name": "转人工瞬间精检位仍被该送检号占用",
+      "ok": true,
+      "detail": "occupied=True occupant=INS-20261203083545-EC699D started_elapsed=599ms"
+    },
+    {
+      "section": "2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）",
+      "name": "超时瞬间精检状态=running（未被取消）",
+      "ok": true,
+      "detail": "fine.state=running"
+    },
+    {
+      "section": "2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）",
+      "name": "精检实际结束后执行位才释放",
+      "ok": true,
+      "detail": "转人工后继续占位 620ms 才释放"
+    },
+    {
+      "section": "2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）",
+      "name": "占位时长符合 1200ms 精检耗时（转人工后还持有 ~500-900ms）",
+      "ok": true,
+      "detail": "hold_after_manual=620ms"
+    },
+    {
+      "section": "2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）",
+      "name": "迟到精检已完成但结果未采用",
+      "ok": true,
+      "detail": "fine.state=completed result_used=False"
+    },
+    {
+      "section": "2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）",
+      "name": "迟到结果被标记 late=true",
+      "ok": true,
+      "detail": "late=True label=reject"
+    },
+    {
+      "section": "2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）",
+      "name": "精检实际推理耗时约 1200ms",
+      "ok": true,
+      "detail": "inference_ms=1200.171"
+    },
+    {
+      "section": "2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）",
+      "name": "送检单结论未被迟到结果改写（仍 manual/timeout，decided_at 不变）",
+      "ok": true,
+      "detail": "destination=manual source=timeout decided_at=2026-12-03T08:35:45.818+00:00 vs 2026-12-03T08:35:45.818+00:00"
+    },
+    {
+      "section": "2. 超时转人工与精检位占位（在跑的精检必须跑完才腾位，迟到不改判）",
+      "name": "时间线含 late_fine_result_discarded",
+      "ok": true,
+      "detail": "events=['coarse_finished', 'coarse_started', 'deadline_reached_escalate_manual', 'fine_enqueued', 'fine_finished', 'fine_started', 'fine_still_running_waits_for_actual_finish', 'late_fine_result_discarded', 'submitted']"
+    },
+    {
+      "section": "3. 唯一精检位调度：空出时优先已知粗筛未达标者（P0 压过提前 P1）",
+      "name": "执行位空出后选中已知粗筛未达标的 K",
+      "ok": true,
+      "detail": "occupant=INS-20261203083546-00918B priority=coarse_failed"
+    },
+    {
+      "section": "3. 唯一精检位调度：空出时优先已知粗筛未达标者（P0 压过提前 P1）",
+      "name": "被选中的 K 优先级为 P0 coarse_failed",
+      "ok": true,
+      "detail": "rank=0"
+    },
+    {
+      "section": "3. 唯一精检位调度：空出时优先已知粗筛未达标者（P0 压过提前 P1）",
+      "name": "提前预判的 E 仍在队列且为 P1 speculative_early",
+      "ok": true,
+      "detail": "queue=[('515EB5', 'speculative_early')]"
+    },
+    {
+      "section": "3. 唯一精检位调度：空出时优先已知粗筛未达标者（P0 压过提前 P1）",
+      "name": "调度时刻 E 的粗筛尚未出结果（未知工件不抢占 P0）",
+      "ok": true,
+      "detail": "coarse=None"
+    },
+    {
+      "section": "3. 唯一精检位调度：空出时优先已知粗筛未达标者（P0 压过提前 P1）",
+      "name": "时间证据：E 提前入队早于 K 上执行位（仍先选 K）",
+      "ok": true,
+      "detail": "E enqueued=2026-12-03T08:35:46.930+00:00 <= K started=2026-12-03T08:35:47.274+00:00"
+    },
+    {
+      "section": "4. 收尾：等待队列排空、恢复默认配置、汇总统计",
+      "name": "优先级场景工件 A 最终正常终判",
+      "ok": true,
+      "detail": "status=decided dest=reject source=fine"
+    },
+    {
+      "section": "4. 收尾：等待队列排空、恢复默认配置、汇总统计",
+      "name": "优先级场景工件 K 最终正常终判",
+      "ok": true,
+      "detail": "status=decided dest=reject source=fine"
+    },
+    {
+      "section": "4. 收尾：等待队列排空、恢复默认配置、汇总统计",
+      "name": "优先级场景工件 E 最终正常终判",
+      "ok": true,
+      "detail": "status=decided dest=reject source=fine"
+    },
+    {
+      "section": "4. 收尾：等待队列排空、恢复默认配置、汇总统计",
+      "name": "队列最终排空、精检位空闲",
+      "ok": true,
+      "detail": "occupied=False queue=0"
+    }
+  ]
+}

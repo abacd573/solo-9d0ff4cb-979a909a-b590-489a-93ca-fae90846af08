@@ -1,0 +1,160 @@
+INFO:     Started server process [257]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:56966 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42220 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42226 - "GET /docs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42238 - "GET /api/models HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42240 - "PUT /api/config HTTP/1.1" 200 OK
+/workspace/.venv/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py:2422: UnsupportedFieldAttributeWarning: The 'validation_alias' attribute with value AliasChoices(choices=['scratch_length_mm', 'scratch_length', 'scratch_len', 'scratch', '划痕长度']) was provided to the `Field()` function, which has no effect in the context it was used. 'validation_alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/workspace/.venv/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py:2422: UnsupportedFieldAttributeWarning: The 'validation_alias' attribute with value AliasChoices(choices=['brightness_diff', 'brightness_difference', 'brightness_contrast', 'brightness', '亮度差']) was provided to the `Field()` function, which has no effect in the context it was used. 'validation_alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/workspace/.venv/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py:2422: UnsupportedFieldAttributeWarning: The 'validation_alias' attribute with value AliasChoices(choices=['deadline_ms', 'deadline', 'timeout_ms', 'deadline_millis', '判定时限']) was provided to the `Field()` function, which has no effect in the context it was used. 'validation_alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/workspace/.venv/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py:2422: UnsupportedFieldAttributeWarning: The 'validation_alias' attribute with value AliasChoices(choices=['deadline_seconds', 'deadline_sec', 'deadline_s']) was provided to the `Field()` function, which has no effect in the context it was used. 'validation_alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+INFO:     127.0.0.1:42256 - "POST /api/inspections HTTP/1.1" 201 Created
+INFO:     127.0.0.1:42266 - "GET /api/inspections/INS-20261203083544-C7EFF3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42274 - "GET /api/inspections/INS-20261203083544-C7EFF3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42290 - "POST /api/inspections HTTP/1.1" 201 Created
+INFO:     127.0.0.1:42292 - "GET /api/inspections/INS-20261203083544-B86B9D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42300 - "GET /api/inspections/INS-20261203083544-B86B9D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42314 - "POST /api/inspections HTTP/1.1" 201 Created
+INFO:     127.0.0.1:42328 - "GET /api/inspections/INS-20261203083545-6665F2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42334 - "GET /api/inspections/INS-20261203083545-6665F2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42346 - "GET /api/inspections/INS-20261203083545-6665F2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42362 - "GET /api/inspections/INS-20261203083545-6665F2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42372 - "GET /api/inspections/INS-20261203083545-6665F2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42382 - "GET /api/inspections/INS-20261203083545-6665F2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42394 - "POST /api/inspections HTTP/1.1" 201 Created
+INFO:     127.0.0.1:42396 - "GET /api/inspections/INS-20261203083545-FAC4DE HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42404 - "GET /api/inspections/INS-20261203083545-FAC4DE HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42412 - "GET /api/inspections/INS-DOES-NOT-EXIST HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:42420 - "PUT /api/config HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42434 - "POST /api/inspections HTTP/1.1" 201 Created
+INFO:     127.0.0.1:42444 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42456 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42458 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42470 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42476 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42492 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42504 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42518 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42526 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42534 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42546 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42556 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42564 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42572 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42574 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42578 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42590 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42600 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42604 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42616 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42632 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42638 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42650 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42656 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42662 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42668 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42672 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42688 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42700 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42708 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42724 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42732 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42738 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42752 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42756 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42766 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42778 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42784 - "PUT /api/config HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42798 - "POST /api/inspections HTTP/1.1" 201 Created
+INFO:     127.0.0.1:42808 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42820 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42834 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42844 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42858 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42872 - "POST /api/inspections HTTP/1.1" 201 Created
+INFO:     127.0.0.1:42880 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42884 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42900 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42910 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42918 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42930 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42940 - "PUT /api/config HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42942 - "POST /api/inspections HTTP/1.1" 201 Created
+INFO:     127.0.0.1:42946 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42962 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42976 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42980 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42988 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42994 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43004 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43014 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43030 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43042 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43054 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43058 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43068 - "GET /api/inspections/INS-20261203083546-A22DB2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43074 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43084 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43094 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43102 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43112 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43114 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43128 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43144 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43154 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43162 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43164 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43166 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43176 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43184 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43190 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43200 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43208 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43222 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43234 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43248 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43258 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43272 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43286 - "GET /api/inspections/INS-20261203083546-00918B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43292 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43296 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43306 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43322 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43334 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43344 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43350 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43362 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43366 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43372 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43386 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43396 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43410 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43422 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43438 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43454 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43456 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43472 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43488 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43490 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43500 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43502 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43504 - "GET /api/inspections/INS-20261203083546-515EB5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43510 - "PUT /api/config HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43524 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43530 - "GET /api/stats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52390 - "GET /openapi.json HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52396 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52398 - "GET /docs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52414 - "GET /api/inspections/INS-20261203083545-EC699D HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52422 - "GET /api/fine-slot HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [257]

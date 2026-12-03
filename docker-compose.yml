@@ -1,0 +1,53 @@
+# Docker Compose 启动文件。
+#
+# 启动网关：
+#   docker compose up --build
+# 打开：
+#   http://localhost:8000/docs      （提交划痕长度/亮度差/判定时限）
+#   http://localhost:8000/          （可视化面板）
+#
+# 一键跑端到端实测（粗筛分流 + 超时占位 + 优先级）：
+#   docker compose --profile verify up --build --abort-on-container-exit verify
+#
+# 宿主机无 Docker 时也可直接：
+#   python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+#   python scripts/verify_scenario.py --base-url http://127.0.0.1:8000
+
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: gsb-sorting-gateway:latest
+    container_name: gsb-sorting-gateway
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      # 模型耗时与阈值的初始值；运行期间还可用 /api/config 热调整
+      COARSE_DURATION_MS: ${COARSE_DURATION_MS:-80}
+      FINE_DURATION_MS: ${FINE_DURATION_MS:-600}
+      COARSE_CONFIDENCE_THRESHOLD: ${COARSE_CONFIDENCE_THRESHOLD:-0.75}
+      EARLY_START_DEFAULT: ${EARLY_START_DEFAULT:-false}
+      MAX_RECORDS: ${MAX_RECORDS:-2000}
+      HOST: 0.0.0.0
+      PORT: "8000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status == 200 else 1)"]
+      interval: 5s
+      timeout: 3s
+      start_period: 6s
+      retries: 10
+
+  # 可选的实测服务：仅在 --profile verify 时启动，跑完打印断言并以退出码反映结果
+  verify:
+    image: gsb-sorting-gateway:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ["verify"]
+    depends_on:
+      gateway:
+        condition: service_healthy
+    command: ["python", "scripts/verify_scenario.py", "--base-url", "http://gateway:8000"]
+    restart: "no"

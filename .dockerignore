@@ -1,0 +1,22 @@
+# 版本控制与环境
+.git/
+.gitignore
+.venv/
+venv/
+.env
+
+# Python 缓存（任意层级）
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+.pytest_cache/
+.mypy_cache/
+
+# 实测证据与日志（镜像运行不需要；verify 脚本只依赖 scripts/）
+reports/
+**/*.log
+
+# 编辑器/系统
+.vscode/
+.idea/
+.DS_Store
